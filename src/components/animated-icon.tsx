@@ -1,25 +1,23 @@
 import { Image } from 'expo-image';
 import * as SplashScreen from 'expo-splash-screen';
 import { useRef, useState } from 'react';
-import { Animated as RNAnimated, Dimensions, Easing as RNEasing, StyleSheet, Text, View } from 'react-native';
+import { Animated as RNAnimated, Dimensions, Easing as RNEasing, StyleSheet, View } from 'react-native';
 import Animated, { Easing, Keyframe } from 'react-native-reanimated';
 
 const INITIAL_SCALE_FACTOR = Dimensions.get('screen').height / 90;
 const DURATION = 600;
 
-// 시작 화면. 네이티브 스플래시(app.json의 expo-splash-screen 설정)가 내려가면 같은 배경 위에
-// 한 줄 소개와 앱 이름을 띄워 잠깐 보여준 뒤 서서히 사라진다. 그동안 홈은 뒤에서 데이터를 불러온다.
-const SPLASH_HOLD_MS = 1300;
+// 시작 화면. 네이티브 스플래시(app.json의 expo-splash-screen 설정)와 똑같은 화면을 이어 받아
+// 바로 사라지지 않게 잠깐 더 보여준 뒤 서서히 사라진다. 그동안 홈은 뒤에서 데이터를 불러온다.
+const SPLASH_HOLD_MS = 1000;
 
 export function AnimatedSplashOverlay() {
   const [visible, setVisible] = useState(true);
-  const content = useRef(new RNAnimated.Value(0)).current;
   const overlay = useRef(new RNAnimated.Value(1)).current;
 
   const start = () => {
     SplashScreen.hideAsync().finally(() => {
       RNAnimated.sequence([
-        RNAnimated.timing(content, { toValue: 1, duration: 320, easing: RNEasing.out(RNEasing.cubic), useNativeDriver: true }),
         RNAnimated.delay(SPLASH_HOLD_MS),
         RNAnimated.timing(overlay, { toValue: 0, duration: 380, easing: RNEasing.inOut(RNEasing.quad), useNativeDriver: true }),
       ]).start(() => setVisible(false));
@@ -28,14 +26,9 @@ export function AnimatedSplashOverlay() {
 
   if (!visible) return null;
 
-  const rise = content.interpolate({ inputRange: [0, 1], outputRange: [12, 0] });
   return (
     <RNAnimated.View onLayout={start} pointerEvents="none" style={[styles.splashOverlay, { opacity: overlay }]}>
-      <RNAnimated.View style={[styles.splashContent, { opacity: content, transform: [{ translateY: rise }] }]}>
-        <Text style={styles.splashTagline}>임대주택 예비순번, 언제쯤일까?</Text>
-        <Text style={styles.splashTitle}>내 차례</Text>
-        <Image style={styles.splashHouse} source={require('@/assets/images/splash-house.png')} contentFit="contain" />
-      </RNAnimated.View>
+      <Image style={styles.splashImage} source={require('@/assets/images/splash-icon.png')} />
     </RNAnimated.View>
   );
 }
@@ -119,26 +112,9 @@ const styles = StyleSheet.create({
     height: 128,
     position: 'absolute',
   },
-  splashContent: {
-    alignItems: 'center',
-  },
-  splashTagline: {
-    color: '#5d7268',
-    fontSize: 19,
-    fontWeight: '600',
-    letterSpacing: -0.3,
-  },
-  splashTitle: {
-    color: '#327e67',
-    fontSize: 54,
-    fontWeight: '900',
-    letterSpacing: -1.5,
-    marginTop: 6,
-  },
-  splashHouse: {
-    width: 118,
-    height: 112,
-    marginTop: 34,
+  splashImage: {
+    width: 250,
+    height: 250,
   },
   splashOverlay: {
     ...StyleSheet.absoluteFill,
