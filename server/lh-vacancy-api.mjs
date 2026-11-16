@@ -1,6 +1,11 @@
 const LH_BASE_URL = 'https://apply.lh.or.kr/lhapply/land';
 const cache = new Map();
-const cacheTtlMs = 30 * 60 * 1000;
+// LH 공가 호수는 매월 말 기준으로 바뀌어서 길게 캐시한다. 주기 동기화는 이보다 짧은 간격으로 새로 받아 캐시를 데워 두고,
+// 앱에서 여는 조회는 캐시가 있으면 바로 돌려줘서 LH 부동산맵이 느릴 때도 기다리지 않게 한다.
+const cacheTtlMs = 6 * 60 * 60 * 1000;
+// 단지명 → LH 단지 매칭은 거의 안 바뀌어서, 다음 조회 때 단지 검색(가장 느린 단계)을 건너뛴다.
+const complexCache = new Map();
+const complexCacheTtlMs = 7 * 24 * 60 * 60 * 1000;
 
 function normalize(value = '') {
   return String(value).toLowerCase().replace(/[^가-힣a-z0-9]/g, '');
@@ -22,9 +27,19 @@ function textOnly(value = '') {
   return decodeHtml(value.replace(/<[^>]*>/g, ' ')).replace(/\s+/g, ' ').trim();
 }
 
+// LH 부동산맵은 가끔 한 요청만 오래 걸려서, 시간이 넘으면 한 번 더 시도한다.
 async function lhPost(path, body) {
+  try {
+    return await lhPostOnce(path, body, 12000);
+  } catch (error) {
+    if (!/시간이 초과/.test(error?.message ?? '')) throw error;
+    return lhPostOnce(path, body, 15000);
+  }
+}
+
+async function lhPostOnce(path, body, timeoutMs) {
   const controller = new AbortController();
-  const timeout = setTimeout(() => controller.abort(), 20000);
+  const timeout = setTimeout(() => controller.abort(), timeoutMs);
   try {
     const response = await fetch(`${LH_BASE_URL}/${path}`, {
       method: 'POST',
@@ -46,28 +61,32 @@ async function lhPost(path, body) {
   }
 }
 
+async function searchLhPage(keyword, brtcCode, page) {
+  const response = await lhPost('dstRthoSearch.do', {
+    srchUppAisTpCd: '061339',
+    uppAisTpCd: '06',
+    aisTpCd: '',
+    cnpCd: brtcCode,
+    searchText: keyword,
+    bzdtSs: '',
+    minDdoAr: '',
+    maxDdoAr: '',
+    searchPage: page,
+  });
+  const payload = await response.json();
+  if (!Array.isArray(payload.searchList)) throw new Error('LH 단지 검색 결과를 읽을 수 없어요.');
+  return payload;
+}
+
+// 첫 페이지로 전체 건수를 알고 나면 나머지 페이지(최대 10쪽)는 한꺼번에 받는다.
 async function searchLhComplexes(keyword, brtcCode) {
-  const all = [];
-  let pageTotalCount = 0;
-  let page = 1;
-  do {
-    const response = await lhPost('dstRthoSearch.do', {
-      srchUppAisTpCd: '061339',
-      uppAisTpCd: '06',
-      aisTpCd: '',
-      cnpCd: brtcCode,
-      searchText: keyword,
-      bzdtSs: '',
-      minDdoAr: '',
-      maxDdoAr: '',
-      searchPage: page,
-    });
-    const payload = await response.json();
-    if (!Array.isArray(payload.searchList)) throw new Error('LH 단지 검색 결과를 읽을 수 없어요.');
-    all.push(...payload.searchList);
-    pageTotalCount = Number(payload.pageTotalCnt || payload.searchList[0]?.allCnt || all.length);
-    page += 1;
-  } while (all.length < pageTotalCount && page <= 10);
+  const first = await searchLhPage(keyword, brtcCode, 1);
+  const all = [...first.searchList];
+  const totalCount = Number(first.pageTotalCnt || first.searchList[0]?.allCnt || all.length);
+  if (all.length === 0 || all.length >= totalCount) return all;
+  const pageCount = Math.min(10, Math.ceil(totalCount / all.length));
+  const rest = await Promise.all(Array.from({ length: pageCount - 1 }, (_, index) => searchLhPage(keyword, brtcCode, index + 2)));
+  for (const payload of rest) all.push(...payload.searchList);
   return all;
 }
 
@@ -179,24 +198,19 @@ function getAreaSearchKeyword(area = '') {
   return cityOrDistrict?.replace(/(?:특별자치시|특별시|광역시|자치시|시|군|구)$/, '');
 }
 
-export async function fetchVacancyStatus({ complexName, title, area, brtcCode }) {
+/** maxAgeMs를 주면 그보다 오래된 캐시는 새로 받는다(주기 동기화용). */
+export async function fetchVacancyStatus({ complexName, title, area, brtcCode }, { maxAgeMs = cacheTtlMs } = {}) {
   const targetName = String(complexName || '').trim();
   const regionCode = String(brtcCode || '').trim();
   if (!targetName || !regionCode) throw new Error('단지명과 지역 정보가 필요합니다.');
 
   const cacheKey = `${regionCode}|${normalize(targetName)}|${normalize(title || '')}`;
   const cached = cache.get(cacheKey);
-  if (cached && cached.expiresAt > Date.now()) return cached.result;
+  if (cached && Date.now() - cached.fetchedAt < maxAgeMs) return cached.result;
 
-  const keywords = [...getKnownSearchAliases(targetName), targetName, title, getAreaSearchKeyword(area)]
-    .map((value) => String(value || '').trim())
-    .filter((value, index, values) => value && values.indexOf(value) === index);
-  let lhComplex;
-  for (const keyword of keywords) {
-    const rows = await searchLhComplexes(keyword, regionCode);
-    lhComplex = findLhComplex(rows, { complexName: targetName, title });
-    if (lhComplex) break;
-  }
+  const knownComplex = complexCache.get(cacheKey);
+  let lhComplex = knownComplex && knownComplex.expiresAt > Date.now() ? knownComplex.complex : undefined;
+  if (!lhComplex) lhComplex = await findComplexOnLh({ targetName, title, area, regionCode });
   if (!lhComplex) {
     return {
       status: 'no_match',
@@ -205,7 +219,32 @@ export async function fetchVacancyStatus({ complexName, title, area, brtcCode })
       message: 'LH 부동산맵에서 일치하는 단지를 찾지 못했어요.',
     };
   }
+  complexCache.set(cacheKey, { complex: lhComplex, expiresAt: Date.now() + complexCacheTtlMs });
+  return fetchComplexPopup(lhComplex, targetName, cacheKey);
+}
 
+// 단지명·공고명으로는 동시에 찾고, 그래도 없을 때만 결과가 많은 시군구 이름으로 찾는다.
+async function findComplexOnLh({ targetName, title, area, regionCode }) {
+  const byName = [...new Set([...getKnownSearchAliases(targetName), targetName, title].map((value) => String(value || '').trim()).filter(Boolean))];
+  const results = await Promise.all(byName.map((keyword) => searchLhComplexes(keyword, regionCode).catch((error) => error)));
+  for (const rows of results) {
+    if (Array.isArray(rows)) {
+      const match = findLhComplex(rows, { complexName: targetName, title });
+      if (match) return match;
+    }
+  }
+  const areaKeyword = getAreaSearchKeyword(area);
+  if (areaKeyword && !byName.includes(areaKeyword)) {
+    const match = findLhComplex(await searchLhComplexes(areaKeyword, regionCode), { complexName: targetName, title });
+    if (match) return match;
+  }
+  // 이름 검색이 모두 실패했다면 '없음'이 아니라 오류로 알린다.
+  const failure = results.find((rows) => rows instanceof Error);
+  if (failure) throw failure;
+  return undefined;
+}
+
+async function fetchComplexPopup(lhComplex, targetName, cacheKey) {
   const response = await lhPost('gisRthoPopup.do', {
     sbdLgoNo: lhComplex.sbdLgoNo,
     splTpCd: lhComplex.splTpCd,
@@ -223,6 +262,6 @@ export async function fetchVacancyStatus({ complexName, title, area, brtcCode })
     note: 'LH 공가 호수는 매월 말 기준으로 업데이트되며, 실제 공급 가능 호수와 다를 수 있어요.',
     sourceUrl: 'https://apply.lh.or.kr/lhapply/land/main.do?mi=1040',
   };
-  cache.set(cacheKey, { result, expiresAt: Date.now() + cacheTtlMs });
+  cache.set(cacheKey, { result, fetchedAt: Date.now() });
   return result;
 }

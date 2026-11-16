@@ -230,7 +230,8 @@ function describeVacancyChanges(previousRows, nextRows) {
 }
 
 async function syncVacancy(application) {
-  const result = await fetchVacancyStatus(application);
+  // 앱에서 열 때 바로 보이도록 3시간마다 새로 받아 캐시를 데워 둔다.
+  const result = await fetchVacancyStatus(application, { maxAgeMs: 3 * 60 * 60 * 1000 });
   if (result.status === 'no_match') return { id: application.id, status: 'no_match', changed: false };
 
   const state = await readState();
