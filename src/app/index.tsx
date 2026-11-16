@@ -96,6 +96,15 @@ function displayName(name?: string) {
   return value === 'Apple 사용자' ? '' : value;
 }
 
+// 신청 등록 검색에서 찾은 모집공고가 지금 어느 단계인지. 날짜는 'YYYY-MM-DD'.
+function noticeStage({ applyBegin, applyEnd }: ComplexSearchResult) {
+  const now = new Date();
+  const today = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+  if (applyBegin && today < applyBegin) return '접수 예정';
+  if (applyEnd && today > applyEnd) return '접수 마감 · 발표 전';
+  return '접수 중';
+}
+
 function greetingFor(hour: number) {
   if (hour >= 5 && hour < 11) return '좋은 아침이에요';
   if (hour >= 11 && hour < 17) return '좋은 오후예요';
@@ -679,13 +688,14 @@ export default function HomeScreen() {
 
   const chooseOfficialComplex = (result: ComplexSearchResult) => {
     setSelectedComplex(result);
-    if (!draftTitle.trim()) setDraftTitle(result.complexName);
+    if (result.noticeTitle) setDraftTitle(result.noticeTitle);
+    else if (!draftTitle.trim()) setDraftTitle(result.complexName);
     setDraftComplexName(result.complexName);
     setDraftArea(result.area);
     setDraftSuplyTy(result.suplyTy ?? '');
     setDraftHousingType('');
     setSearchResults([]);
-    setSearchFeedback('공식 정보가 선택됐어요. 주택형을 골라주세요.');
+    setSearchFeedback(result.source === 'notice' ? '모집공고가 선택됐어요. 예비입주자 발표 뒤 대기현황이 올라오면 자동으로 연결돼요.' : '공식 정보가 선택됐어요. 주택형을 골라주세요.');
   };
 
   const deleteEvent = (eventId: string) => {
@@ -1008,10 +1018,12 @@ export default function HomeScreen() {
             {!!searchFeedback && <Text style={[styles.searchFeedback, isSearching && styles.searchFeedbackLoading, isSearchFailed && styles.searchFeedbackError]}>{searchFeedback}</Text>}
             {searchResults.length > 0 && <ScrollView style={styles.searchResults} nestedScrollEnabled keyboardShouldPersistTaps="handled">
               {searchResults.map((result) => <Pressable key={result.id} style={styles.searchResult} onPress={() => chooseOfficialComplex(result)}>
+                {result.source === 'notice' && <Text style={styles.searchResultBadge}>모집공고 · {noticeStage(result)}</Text>}
                 <Text style={styles.searchResultTitle}>{result.complexName}</Text>
                 <Text style={styles.searchResultMeta}>{result.area}{result.suplyTy ? ` · ${result.suplyTy}` : ''}</Text>
                 {!!result.address && <Text style={styles.searchResultAddress} numberOfLines={1}>{result.address}</Text>}
-                <Text style={styles.searchResultTypes}>{result.housingTypes.length ? `주택형 ${result.housingTypes.slice(0, 4).join(', ')}` : '주택형 정보 확인 필요'}  →</Text>
+                {result.source === 'notice' ? <Text style={styles.searchResultTypes} numberOfLines={1}>{result.noticeTitle}  →</Text>
+                  : <Text style={styles.searchResultTypes}>{result.housingTypes.length ? `주택형 ${result.housingTypes.slice(0, 4).join(', ')}` : '주택형 정보 확인 필요'}  →</Text>}
               </Pressable>)}
             </ScrollView>}
             {selectedComplex ? <View style={styles.selectedComplexCard}>
@@ -1289,6 +1301,7 @@ const styles = StyleSheet.create({
   searchFeedbackError: { color: '#d47d6c' },
   searchResults: { maxHeight: 165, marginTop: 8, borderRadius: 11, borderWidth: 1, borderColor: '#dcebe2', backgroundColor: '#f8fbf8' },
   searchResult: { paddingHorizontal: 12, paddingVertical: 10, borderBottomWidth: 1, borderBottomColor: '#e5efe9' },
+  searchResultBadge: { alignSelf: 'flex-start', color: '#3f8a72', backgroundColor: '#e6f3ec', fontSize: 11, fontWeight: '800', paddingHorizontal: 7, paddingVertical: 2, borderRadius: 6, overflow: 'hidden', marginBottom: 5 },
   searchResultTitle: { color: '#3e5d50', fontSize: 14, fontWeight: '800' },
   searchResultMeta: { color: '#6d8a7c', fontSize: 11, marginTop: 4 },
   searchResultAddress: { color: '#9aa9a1', fontSize: 11, marginTop: 3 },

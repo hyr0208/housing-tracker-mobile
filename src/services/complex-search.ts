@@ -7,6 +7,11 @@ export type ComplexSearchResult = {
   houseTy?: string;
   address?: string;
   housingTypes: string[];
+  /** 'notice'면 대기현황 명부가 아직 없는 모집공고(접수 중·발표 전)에서 찾은 결과다. */
+  source?: 'waiting' | 'notice';
+  noticeTitle?: string;
+  applyBegin?: string;
+  applyEnd?: string;
 };
 
 const syncServerUrl = (process.env.EXPO_PUBLIC_SYNC_SERVER_URL || 'http://127.0.0.1:8787').replace(/\/$/, '');

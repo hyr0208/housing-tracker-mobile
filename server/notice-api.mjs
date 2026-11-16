@@ -1,4 +1,5 @@
-import { getServiceKey } from './myhome-api.mjs';
+import fs from 'node:fs';
+import { getServiceKey, normalizeName } from './myhome-api.mjs';
 
 // 마이홈포털 공공임대주택 모집공고 조회 (국토교통부_마이홈포털 공공주택 모집공고 조회 서비스)
 const NOTICE_API_URL = 'https://apis.data.go.kr/1613000/HWSPR02/rsdtRcritNtcList';
@@ -83,5 +84,58 @@ export async function fetchNotices({ force = false } = {}) {
   }
   const notices = groupNotices(items);
   cache = { notices, expiresAt: Date.now() + cacheTtlMs };
+  rememberNotices(notices);
   return notices;
+}
+
+// 모집공고 API는 접수 중인 공고만 돌려줘서, 접수가 끝나고 예비입주자 발표 전인 공고는 사라진다.
+// 신청 등록 때 그런 공고도 찾을 수 있게 본 공고를 반년 동안 파일에 남겨 둔다.
+const archiveKeepMs = 180 * 24 * 60 * 60 * 1000;
+let archivePath = '';
+let archive = new Map();
+
+export function useNoticeArchiveFile(filePath) {
+  archivePath = filePath;
+  try {
+    archive = new Map(JSON.parse(fs.readFileSync(filePath, 'utf8')).map((notice) => [notice.id, notice]));
+  } catch {
+    // 처음 실행이면 비어 있는 채로 시작한다.
+  }
+}
+
+function rememberNotices(notices) {
+  for (const notice of notices) archive.set(notice.id, notice);
+  const cutoff = new Date(Date.now() - archiveKeepMs).toISOString().slice(0, 10);
+  for (const [id, notice] of archive) if ((notice.applyEnd || notice.announcedAt) < cutoff) archive.delete(id);
+  if (archivePath) fs.promises.writeFile(archivePath, JSON.stringify([...archive.values()])).catch(() => undefined);
+}
+
+/** 신청 등록 검색용. 지역(regionKey)의 공고 중 단지명·공고명·시군구에 검색어가 들어간 것을 단지별로 돌려준다. */
+export function searchNotices(keyword, regionKey) {
+  const normalizedKeyword = normalizeName(keyword);
+  if (!normalizedKeyword || !regionKey) return [];
+  const results = [];
+  for (const notice of archive.values()) {
+    if (!notice.regionKeys.includes(regionKey)) continue;
+    const searchable = [notice.title, ...notice.complexes, ...notice.districts].map(normalizeName).join(' ');
+    if (!searchable.includes(normalizedKeyword)) continue;
+    const complexes = notice.complexes.length ? notice.complexes : [''];
+    for (const complexName of complexes) {
+      if (notice.complexes.length > 1 && !normalizeName(`${complexName} ${notice.title}`).includes(normalizedKeyword) && !notice.districts.some((district) => normalizeName(district).includes(normalizedKeyword))) continue;
+      results.push({
+        id: `notice-${notice.id}-${complexName}`,
+        source: 'notice',
+        complexName: complexName || notice.title,
+        area: [notice.region, notice.districts[0]].filter(Boolean).join(' '),
+        suplyTy: notice.supplyType || undefined,
+        houseTy: notice.houseType || undefined,
+        housingTypes: [],
+        noticeTitle: notice.title,
+        applyBegin: notice.applyBegin,
+        applyEnd: notice.applyEnd,
+        url: notice.url,
+      });
+    }
+  }
+  return results.sort((a, b) => (b.applyEnd || '').localeCompare(a.applyEnd || '')).slice(0, 20);
 }

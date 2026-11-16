@@ -2,11 +2,11 @@ import fs from 'node:fs/promises';
 import http from 'node:http';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { fetchAllWaitingRows, findMatchingRows, housingTypeOf, searchComplexRows, useWaitingRowsCacheFile, warmAllWaitingRows } from './myhome-api.mjs';
+import { fetchAllWaitingRows, findMatchingRows, housingTypeOf, normalizeName, searchComplexRows, useWaitingRowsCacheFile, warmAllWaitingRows } from './myhome-api.mjs';
 import { fetchVacancyStatus } from './lh-vacancy-api.mjs';
 import { createSessionToken, exchangeAuthorizationCode, revokeAppleToken, verifyAppleIdentityToken, verifySessionToken } from './apple-auth.mjs';
 import { verifyReviewAccount } from './review-auth.mjs';
-import { fetchNotices, matchesNoticeAlert } from './notice-api.mjs';
+import { fetchNotices, matchesNoticeAlert, searchNotices, useNoticeArchiveFile } from './notice-api.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const stateDir = path.join(__dirname, 'data');
@@ -33,6 +33,16 @@ if (!kakaoAppId) console.warn('KAKAO_APP_ID가 없어 카카오 토큰의 발급
 // 계정 저장 요청이 비정상적으로 크면 서버 메모리를 쓰기 전에 끊는다.
 const maxBodyBytes = 2 * 1024 * 1024;
 useWaitingRowsCacheFile(path.join(stateDir, 'waiting-rows-cache.json'));
+useNoticeArchiveFile(path.join(stateDir, 'notice-archive.json'));
+
+// 신청 등록 검색에서 마이홈 지역 코드를 모집공고의 지역 이름(앱의 짧은 이름)으로 맞춘다.
+const REGION_KEY_BY_BRTC_CODE = {
+  11: '서울', 26: '부산', 27: '대구', 28: '인천', 29: '광주', 30: '대전', 31: '울산', 36: '세종', 41: '경기',
+  42: '강원', 51: '강원', 43: '충북', 44: '충남', 45: '전북', 52: '전북', 46: '전남', 47: '경북', 48: '경남', 50: '제주',
+};
+function regionKeyOfBrtcCode(brtcCode) {
+  return REGION_KEY_BY_BRTC_CODE[brtcCode] ?? '';
+}
 
 async function readState() {
   try {
@@ -518,7 +528,14 @@ const server = http.createServer(async (request, response) => {
       }
       // 지역 전체 목록(미리 받아 둔 캐시)에서 찾아서, 검색어마다 마이홈을 다시 부르지 않는다.
       const rows = await fetchAllWaitingRows(brtcCode);
-      sendJson(response, 200, { results: searchComplexRows(rows, { keyword, brtcCode }) });
+      // 대기현황에 이미 있는 단지는 빼고, 아직 예비입주자 명부가 없는 모집공고(접수 중·발표 전)를 뒤에 붙인다.
+      const waitingResults = searchComplexRows(rows, { keyword, brtcCode });
+      const listedNames = new Set(waitingResults.map((result) => normalizeName(result.complexName)));
+      await fetchNotices().catch(() => undefined);
+      const noticeResults = searchNotices(keyword, regionKeyOfBrtcCode(brtcCode))
+        .filter((result) => !listedNames.has(normalizeName(result.complexName)))
+        .map((result) => ({ ...result, brtcCode }));
+      sendJson(response, 200, { results: [...waitingResults, ...noticeResults] });
       return;
     }
 
