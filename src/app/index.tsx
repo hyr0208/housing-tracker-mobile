@@ -906,7 +906,7 @@ export default function HomeScreen() {
             <View style={styles.statusShortcutRow}>
               <Pressable style={styles.statusShortcut} onPress={() => setStatusSheet('waiting')}>
                 <View style={styles.statusShortcutTop}><Text style={styles.statusShortcutTitle}>공개 대기현황</Text><Text style={styles.statusShortcutArrow}>›</Text></View>
-                <Text style={styles.statusShortcutSummary}>{isSyncing ? '현황 확인 중…' : selected.publicWaitCount !== undefined ? `현재 대기 ${selected.publicWaitCount}명${waitEstimateShort ? ` · ${waitEstimateShort}` : ''}` : selected.publicWaitBreakdown?.length ? `${selected.publicWaitBreakdown.length}개 주택형 확인` : '눌러서 자세히 보기'}</Text>
+                <Text style={styles.statusShortcutSummary}>{isSyncing ? '현황 확인 중…' : selected.publicWaitCount !== undefined ? `현재 대기 ${selected.publicWaitCount}명${waitEstimateShort ? ` · ${waitEstimateShort}` : ''}` : selected.publicWaitBreakdown?.length ? `${selected.publicWaitBreakdown.length}개 주택형 확인` : waitEstimate?.status === 'estimated' && waitEstimateShort ? `내 순번 기준 · ${waitEstimateShort}` : '눌러서 자세히 보기'}</Text>
               </Pressable>
               <Pressable style={styles.statusShortcut} onPress={() => setStatusSheet('vacancy')}>
                 <View style={styles.statusShortcutTop}><Text style={styles.statusShortcutTitle}>공가현황</Text><Text style={styles.statusShortcutArrow}>›</Text></View>
@@ -970,9 +970,10 @@ export default function HomeScreen() {
                     <View style={styles.typeCountBox}><Text style={styles.typeCount}>{item.count}명</Text>{item.moveOut !== undefined && <Text style={styles.typeMoveOut}>1년 퇴거 {item.moveOut}</Text>}</View>
                   </View>)}
                 </View> : <Text style={styles.sheetEmpty}>{selected.syncMessage || '아직 공개 대기현황이 없어요. 다시 확인해 주세요.'}</Text>}
-                {selected.syncStatus === 'synced' && waitEstimate && <View style={styles.estimatePanel}>
+                {/* 공개 대기현황과 단지가 맞지 않아도 직접 기록한 순번만으로 예상할 수 있다. */}
+                {waitEstimate && <View style={styles.estimatePanel}>
                   <Text style={styles.breakdownPanelTitle}>내 차례까지 예상</Text>
-                  <Text style={styles.estimateText}>{formatWaitEstimate(waitEstimate)}</Text>
+                  <Text style={styles.estimateText}>{selected.syncStatus !== 'synced' && waitEstimate.status !== 'estimated' ? '공개 대기현황과 맞는 단지가 없어도, 순번을 2주 이상 간격으로 두 번 넘게 기록하면 내 순번이 줄어든 속도로 예상 시기를 알려드려요.' : formatWaitEstimate(waitEstimate)}</Text>
                   {waitEstimate.status === 'estimated' && <Text style={styles.estimateBasis}>{waitEstimate.source === 'rank' ? `순번 기록 ${waitEstimate.days}일 동안 ${waitEstimate.decrease}칸 앞당겨진 속도와` : waitEstimate.source === 'moveout' ? `최근 1년 동안 ${waitEstimate.decrease}세대가 퇴거한 속도와` : `최근 ${waitEstimate.days}일 동안 대기인원이 ${waitEstimate.decrease}명 줄어든 속도와`} {estimatedRank !== undefined ? '예상' : '현재'} 순번 {estimatedRank ?? selected.rank}번 기준이에요. 공가 발생에 따라 크게 달라질 수 있어요.</Text>}
                 </View>}
                 <TrendChart title="내 순번 변화" unit="번" points={selected.history.map((snapshot) => ({ value: snapshot.rank, recordedAt: snapshot.recordedAt }))} emptyText="순번을 두 번 이상 기록하면 변화를 그래프로 보여드려요." />
