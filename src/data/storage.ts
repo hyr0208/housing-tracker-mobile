@@ -177,6 +177,19 @@ export function subscribeToAppData(listener: (data: AppData) => void) {
   return () => { dataListeners.delete(listener); };
 }
 
+// 신청 등록에서 고를 수 있는 공급유형. 마이홈 대기현황의 공급유형 이름과 맞춘다.
+export const SUPPLY_TYPES = ['국민임대', '영구임대', '행복주택', '통합공공임대', '10년임대', '50년임대', '매입임대', '전세임대', '장기전세'];
+
+/**
+ * 신청 카드에 보여줄 '공급유형 · 주택형'. 예전 버전은 공급유형을 모르면 '행복주택 · 미등록 면적'으로 저장해서,
+ * 저장된 type 대신 지금 값(suplyTy, housingType)으로 만든다.
+ */
+export function applicationTypeLabel(application: Pick<HousingApplication, 'suplyTy' | 'housingType'>) {
+  const supplyType = application.suplyTy?.trim() || '공급유형 미등록';
+  const housingType = application.housingType?.trim();
+  return housingType ? `${supplyType} · ${housingType.endsWith('형') ? housingType : `${housingType}형`}` : supplyType;
+}
+
 export const defaultAppData: AppData = {
   applications: [],
   tasks: [],

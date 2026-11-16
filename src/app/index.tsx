@@ -21,9 +21,11 @@ import {
   makeNotification,
   isAccountReady,
   markAccountReady,
+  applicationTypeLabel,
   mergeAccountData,
   saveAppData,
   saveLocalAppData,
+  SUPPLY_TYPES,
   type AppData,
   type AppNotification,
   type ChecklistTask,
@@ -765,9 +767,9 @@ export default function HomeScreen() {
     const housingType = draftHousingType.trim() || undefined;
     const brtcCode = selectedComplex?.brtcCode || getBrtcCode(area);
     const existingApplication = editingApplicationId ? applications.find((item) => item.id === editingApplicationId) : undefined;
-    const suplyTy = selectedComplex?.suplyTy || draftSuplyTy.trim() || existingApplication?.suplyTy;
+    const suplyTy = draftSuplyTy.trim() || selectedComplex?.suplyTy || existingApplication?.suplyTy;
     const houseTy = selectedComplex?.houseTy || existingApplication?.houseTy;
-    const selectedType = suplyTy ? `${suplyTy} · 미등록 면적` : '행복주택 · 미등록 면적';
+    const selectedType = applicationTypeLabel({ suplyTy, housingType });
     if (editingApplicationId) {
       const next = {
         ...data,
@@ -780,6 +782,7 @@ export default function HomeScreen() {
           suplyTy,
           houseTy,
           housingType,
+          type: selectedType,
           initials: title.replace(/\s/g, '').slice(0, 2).toUpperCase(),
           updatedAt: '방금 전',
           // 단지나 주택형이 바뀌면 이전 대기인원과 비교할 수 없으므로 추정을 처음부터 다시 한다.
@@ -890,7 +893,7 @@ export default function HomeScreen() {
             <View style={styles.heroContent}>
               <View style={styles.liveRow}><View style={styles.liveDot} /><Text style={styles.liveText}>가장 가까운 내 차례</Text></View>
               <Text style={styles.heroTitle}>{selected.title}</Text>
-              <Text style={styles.heroMeta}>{selected.type}  ·  {selected.area}</Text>
+              <Text style={styles.heroMeta}>{applicationTypeLabel(selected)}  ·  {selected.area}</Text>
               <Text style={styles.rankLabel}>현재 예비순번</Text>
               <View style={styles.rankLine}><Text style={styles.heroRank}>{selected.rank}<Text style={styles.rankUnit}>번</Text></Text>{estimatedRank !== undefined ? <View style={styles.changeBox}><Text style={styles.changeText}>예상 {estimatedRank}번</Text><Text style={styles.changeLabel}>대기인원 감소 기준 추정</Text></View> : <View style={styles.changeBox}><Text style={styles.changeText}>↓ {rankChange}계단</Text><Text style={styles.changeLabel}>지난 확인 대비</Text></View>}</View>
               <Pressable style={styles.detailButton} onPress={() => { setDraftRank(String(selected.rank)); setIsRankOpen(true); }}><Text style={styles.detailText}>순번 업데이트  →</Text></Pressable>
@@ -923,7 +926,7 @@ export default function HomeScreen() {
 
           <View style={styles.sectionHeader}><View><Text style={styles.cardEyebrow}>MY APPLICATIONS</Text><Text style={styles.sectionTitle}>내 신청 현황 <Text style={styles.countPill}>{applications.length}</Text></Text></View><Pressable onPress={openAddApplication} style={styles.addSmall}><Text style={styles.addSmallText}>＋ 추가</Text></Pressable></View>
           <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.applicationList}>
-            {applications.map((item) => <Pressable key={item.id} onPress={() => setSelectedId(item.id)} onLongPress={() => deleteApplication(item.id)} accessibilityHint="길게 누르면 삭제할 수 있어요" style={[styles.applicationCard, selectedId === item.id && styles.applicationSelected]}><View style={styles.applicationCardHeader}><View style={[styles.appIcon, { backgroundColor: item.color }]}><Text style={styles.appInitials}>{item.initials}</Text></View><Pressable style={styles.editApplicationButton} onPress={() => openEditApplication(item)}><Text style={styles.editApplicationText}>수정</Text></Pressable></View><Text style={styles.appTitle} numberOfLines={1}>{item.title}</Text><Text style={styles.appMeta}>{item.type}</Text><View style={styles.appRankLine}><Text style={styles.appRank}>{item.rank}<Text style={styles.appRankUnit}>번</Text></Text>{item.rank !== item.previousRank ? <Text style={styles.upTag}>↓ {item.previousRank - item.rank}</Text> : <Text style={styles.sameTag}>변동 없음</Text>}</View><Text style={styles.appUpdated}>{item.updatedAt}</Text></Pressable>)}
+            {applications.map((item) => <Pressable key={item.id} onPress={() => setSelectedId(item.id)} onLongPress={() => deleteApplication(item.id)} accessibilityHint="길게 누르면 삭제할 수 있어요" style={[styles.applicationCard, selectedId === item.id && styles.applicationSelected]}><View style={styles.applicationCardHeader}><View style={[styles.appIcon, { backgroundColor: item.color }]}><Text style={styles.appInitials}>{item.initials}</Text></View><Pressable style={styles.editApplicationButton} onPress={() => openEditApplication(item)}><Text style={styles.editApplicationText}>수정</Text></Pressable></View><Text style={styles.appTitle} numberOfLines={1}>{item.title}</Text><Text style={styles.appMeta}>{applicationTypeLabel(item)}</Text><View style={styles.appRankLine}><Text style={styles.appRank}>{item.rank}<Text style={styles.appRankUnit}>번</Text></Text>{item.rank !== item.previousRank ? <Text style={styles.upTag}>↓ {item.previousRank - item.rank}</Text> : <Text style={styles.sameTag}>변동 없음</Text>}</View><Text style={styles.appUpdated}>{item.updatedAt}</Text></Pressable>)}
           </ScrollView>
 
           <View style={styles.lowerHeader}><View><Text style={styles.cardEyebrow}>SCHEDULE</Text><Text style={styles.sectionTitle}>다가오는 일정 <Text style={styles.taskCount}>{upcoming.length}</Text></Text></View><Pressable onPress={() => setIsAddEventOpen(true)}><Text style={styles.moreText}>일정 추가  ＋</Text></Pressable></View>
@@ -1037,6 +1040,10 @@ export default function HomeScreen() {
             <Text style={styles.inputLabel}>공고명</Text>
             <TextInput value={draftTitle} onChangeText={(value) => { setDraftTitle(value); setTitleInputError(false); }} placeholder="예: 행복주택 공고명" placeholderTextColor="#a9b4ae" style={[styles.input, titleInputError && styles.inputError]} />
             {titleInputError && <Text style={styles.inputErrorText}>공고명을 입력해주세요.</Text>}
+            <Text style={styles.inputLabel}>공급 유형</Text>
+            <View style={styles.housingTypeOptions}>
+              {[...SUPPLY_TYPES, ...(draftSuplyTy && !SUPPLY_TYPES.includes(draftSuplyTy) ? [draftSuplyTy] : [])].map((type) => <Pressable key={type} style={[styles.housingTypeChip, draftSuplyTy === type && styles.housingTypeChipSelected]} onPress={() => setDraftSuplyTy(draftSuplyTy === type ? '' : type)}><Text style={[styles.housingTypeChipText, draftSuplyTy === type && styles.housingTypeChipTextSelected]}>{type}</Text></Pressable>)}
+            </View>
             <Text style={styles.inputLabel}>주택형 (선택)</Text>
             <TextInput value={draftHousingType} onChangeText={setDraftHousingType} placeholder="예: 21A 또는 26A" placeholderTextColor="#a9b4ae" style={styles.input} />
             {selectedComplex && selectedComplex.housingTypes.length > 0 && <View style={styles.housingTypeOptions}>
