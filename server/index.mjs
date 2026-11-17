@@ -35,6 +35,11 @@ const maxBodyBytes = 2 * 1024 * 1024;
 useWaitingRowsCacheFile(path.join(stateDir, 'waiting-rows-cache.json'));
 useNoticeArchiveFile(path.join(stateDir, 'notice-archive.json'));
 
+const LATEST_APP_VERSIONS = {
+  ios: { version: '1.0.1', url: 'https://apps.apple.com/kr/app/id6824419011', notes: '시작 화면이 새로 바뀌었어요.' },
+  android: { version: '1.0.0', url: 'https://play.google.com/store/apps/details?id=kr.co.uulab.housingtracker', notes: '시작 화면이 새로 바뀌었어요.' },
+};
+
 // 신청 등록 검색에서 마이홈 지역 코드를 모집공고의 지역 이름(앱의 짧은 이름)으로 맞춘다.
 const REGION_KEY_BY_BRTC_CODE = {
   11: '서울', 26: '부산', 27: '대구', 28: '인천', 29: '광주', 30: '대전', 31: '울산', 36: '세종', 41: '경기',
@@ -335,6 +340,12 @@ const server = http.createServer(async (request, response) => {
           : '/';
       response.writeHead(302, { Location: location, 'Cache-Control': 'no-store' });
       response.end();
+      return;
+    }
+
+    // 앱이 스토어에 새 버전이 나왔는지 확인할 때 쓴다. 스토어 심사를 통과해 공개되면 여기 버전을 올린다.
+    if (request.method === 'GET' && url.pathname === '/api/app-version') {
+      sendJson(response, 200, LATEST_APP_VERSIONS);
       return;
     }
 

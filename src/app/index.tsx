@@ -44,6 +44,7 @@ import { RankHistorySheet } from '@/components/rank-history-sheet';
 import { ComplexInfoPanel } from '@/components/complex-info';
 import { syncPublicWait } from '@/services/public-sync';
 import { estimateWait, formatWaitEstimate, shortWaitEstimate } from '@/services/wait-estimate';
+import { checkStoreUpdate } from '@/services/app-update';
 import { searchComplexes, type ComplexSearchResult } from '@/services/complex-search';
 import { fetchLhVacancyStatus } from '@/services/lh-vacancy';
 import { prepareNotifications } from '@/services/notifications';
@@ -321,6 +322,24 @@ export default function HomeScreen() {
     if (!isReady) return;
     void syncTaskReminders(JSON.parse(taskDueKey)).catch(() => undefined);
   }, [isReady, taskDueKey]);
+
+  // 스토어에 새 버전이 나왔으면 한 번 알려준다. 시작 화면이 끝난 뒤에 뜨도록 잠깐 기다린다.
+  useEffect(() => {
+    if (!isReady) return;
+    const timer = setTimeout(() => {
+      void checkStoreUpdate().then((update) => {
+        if (!update) return;
+        showDialog('새 버전이 나왔어요', `${update.notes ? `${update.notes}\n` : ''}스토어에서 ${update.version} 버전으로 업데이트해 주세요.`, {
+          tone: 'info',
+          confirmLabel: '업데이트',
+          cancelLabel: '나중에',
+          onConfirm: () => void Linking.openURL(update.url),
+        });
+      }).catch(() => undefined);
+    }, 2500);
+    return () => clearTimeout(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isReady]);
 
   // 서버가 보낸 푸시(대기·공가 변동)는 앱 밖에서 도착하므로, 받거나 알림 트레이에 남아 있는 것을 알림 센터에 옮겨 담는다.
   useEffect(() => {
