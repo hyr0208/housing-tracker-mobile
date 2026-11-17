@@ -37,7 +37,7 @@ useNoticeArchiveFile(path.join(stateDir, 'notice-archive.json'));
 
 const LATEST_APP_VERSIONS = {
   ios: { version: '1.0.1', url: 'https://apps.apple.com/kr/app/id6824419011', notes: '시작 화면이 새로 바뀌었어요.' },
-  android: { version: '1.0.0', url: 'https://play.google.com/store/apps/details?id=kr.co.uulab.housingtracker', notes: '시작 화면이 새로 바뀌었어요.' },
+  android: { version: '1.0.1', url: 'https://play.google.com/store/apps/details?id=kr.co.uulab.housingtracker', notes: '시작 화면이 새로 바뀌었어요.' },
 };
 
 // 신청 등록 검색에서 마이홈 지역 코드를 모집공고의 지역 이름(앱의 짧은 이름)으로 맞춘다.
