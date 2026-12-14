@@ -10,7 +10,7 @@ import {
   TextInput,
   View,
 } from 'react-native';
-import { SheetModal } from '@/components/sheet-modal';
+import { openAfterSheetCloses, SheetModal } from '@/components/sheet-modal';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { SymbolView } from 'expo-symbols';
 import { useRouter } from 'expo-router';
@@ -996,7 +996,7 @@ export default function HomeScreen() {
                   {waitEstimate.status === 'estimated' && <Text style={styles.estimateBasis}>{waitEstimate.source === 'rank' ? `순번 기록 ${waitEstimate.days}일 동안 ${waitEstimate.decrease}칸 앞당겨진 속도와` : waitEstimate.source === 'moveout' ? `최근 1년 동안 ${waitEstimate.decrease}세대가 퇴거한 속도와` : `최근 ${waitEstimate.days}일 동안 대기인원이 ${waitEstimate.decrease}명 줄어든 속도와`} {estimatedRank !== undefined ? '예상' : '현재'} 순번 {estimatedRank ?? selected.rank}번 기준이에요. 공가 발생에 따라 크게 달라질 수 있어요.</Text>}
                 </View>}
                 <TrendChart title="내 순번 변화" unit="번" points={selected.history.map((snapshot) => ({ value: snapshot.rank, recordedAt: snapshot.recordedAt }))} emptyText="순번을 두 번 이상 기록하면 변화를 그래프로 보여드려요." />
-                <Pressable style={styles.chartLink} onPress={() => { setStatusSheet(null); setIsHistoryOpen(true); }}><Text style={styles.chartLinkText}>순번 직접 입력하기 ›</Text></Pressable>
+                <Pressable style={styles.chartLink} onPress={() => { setStatusSheet(null); openAfterSheetCloses(() => setIsHistoryOpen(true)); }}><Text style={styles.chartLinkText}>순번 직접 입력하기 ›</Text></Pressable>
                 {selected.syncStatus === 'synced' && <TrendChart title="대기인원 변화" unit="명" points={(selected.publicWaitHistory ?? []).map((snapshot) => ({ value: snapshot.count, recordedAt: snapshot.recordedAt }))} emptyText="대기인원이 바뀌면 날짜별로 기록해 그래프로 보여드려요." />}
                 {selected.syncStatus === 'synced' && <Text style={styles.sheetFootnote}>서버가 주기적으로 확인하는 공개 대기인원이에요.</Text>}
                 {selected.publicWaitUpdatedAt && <Text style={styles.sheetUpdated}>마지막 확인 {new Date(selected.publicWaitUpdatedAt).toLocaleString('ko-KR', { month: 'numeric', day: 'numeric', hour: 'numeric', minute: '2-digit' })}</Text>}
@@ -1082,17 +1082,17 @@ export default function HomeScreen() {
       </SheetModal>
 
       {selected && <SheetModal visible={isRankOpen} backdropColor="#203b3088" onRequestClose={() => setIsRankOpen(false)}>
-        <KeyboardAvoidingView behavior="padding" style={styles.modalBackdrop}><Pressable style={StyleSheet.absoluteFill} onPress={() => setIsRankOpen(false)} accessibilityLabel="닫기" /><View style={[styles.modalCard, { paddingBottom: 36 + sheetInset }]}><View style={styles.modalHeader}><View><Text style={styles.cardEyebrow}>UPDATE RANK</Text><Text style={styles.modalTitle}>현재 순번 기록</Text></View><Pressable onPress={() => setIsRankOpen(false)}><Text style={styles.closeText}>×</Text></Pressable></View><Text style={styles.modalCopy}>{selected.title}의 공고문이나 대기현황에서 확인한 최신 순번을 입력하세요.</Text><Text style={styles.inputLabel}>현재 예비순번</Text><TextInput value={draftRank} onChangeText={setDraftRank} keyboardType="number-pad" placeholder="예: 24" placeholderTextColor="#a9b4ae" style={styles.input} autoFocus /><Pressable onPress={() => void Linking.openURL(LH_APPLY_URL)} style={styles.lhLink}><Text style={styles.lhLinkText}>LH청약플러스에서 내 순번 확인하기 ↗</Text></Pressable><View style={styles.historyHeader}><Text style={styles.historyTitle}>최근 순번 이력</Text><Pressable onPress={() => { setIsRankOpen(false); setIsHistoryOpen(true); }} hitSlop={8}><Text style={styles.historyManage}>지난 기록 추가 ›</Text></Pressable></View><View style={styles.historyList}>{selected.history.slice(-3).reverse().map((snapshot) => <View key={`${snapshot.recordedAt}-${snapshot.rank}`} style={styles.historyRow}><Text style={styles.historyDate}>{snapshot.recordedAt}</Text><Text style={styles.historyRank}>{snapshot.rank}번</Text></View>)}</View><Pressable style={styles.saveButton} onPress={saveRank}><Text style={styles.saveButtonText}>순번 업데이트 저장  →</Text></Pressable></View>{dialog && <View style={styles.dialogLayer}><CustomDialog dialog={dialog} onDismiss={() => setDialog(null)} /></View>}</KeyboardAvoidingView>
+        <KeyboardAvoidingView behavior="padding" style={styles.modalBackdrop}><Pressable style={StyleSheet.absoluteFill} onPress={() => setIsRankOpen(false)} accessibilityLabel="닫기" /><View style={[styles.modalCard, { paddingBottom: 36 + sheetInset }]}><View style={styles.modalHeader}><View><Text style={styles.cardEyebrow}>UPDATE RANK</Text><Text style={styles.modalTitle}>현재 순번 기록</Text></View><Pressable onPress={() => setIsRankOpen(false)}><Text style={styles.closeText}>×</Text></Pressable></View><Text style={styles.modalCopy}>{selected.title}의 공고문이나 대기현황에서 확인한 최신 순번을 입력하세요.</Text><Text style={styles.inputLabel}>현재 예비순번</Text><TextInput value={draftRank} onChangeText={setDraftRank} keyboardType="number-pad" placeholder="예: 24" placeholderTextColor="#a9b4ae" style={styles.input} autoFocus /><Pressable onPress={() => void Linking.openURL(LH_APPLY_URL)} style={styles.lhLink}><Text style={styles.lhLinkText}>LH청약플러스에서 내 순번 확인하기 ↗</Text></Pressable><View style={styles.historyHeader}><Text style={styles.historyTitle}>최근 순번 이력</Text><Pressable onPress={() => { setIsRankOpen(false); openAfterSheetCloses(() => setIsHistoryOpen(true)); }} hitSlop={8}><Text style={styles.historyManage}>지난 기록 추가 ›</Text></Pressable></View><View style={styles.historyList}>{selected.history.slice(-3).reverse().map((snapshot) => <View key={`${snapshot.recordedAt}-${snapshot.rank}`} style={styles.historyRow}><Text style={styles.historyDate}>{snapshot.recordedAt}</Text><Text style={styles.historyRank}>{snapshot.rank}번</Text></View>)}</View><Pressable style={styles.saveButton} onPress={saveRank}><Text style={styles.saveButtonText}>순번 업데이트 저장  →</Text></Pressable></View>{dialog && <View style={styles.dialogLayer}><CustomDialog dialog={dialog} onDismiss={() => setDialog(null)} /></View>}</KeyboardAvoidingView>
       </SheetModal>}
 
-      <AddTaskSheet visible={isAddTaskOpen} onClose={closeAddTask} editing={editingTask} prefill={pickedTemplate} onOpenSuggestions={() => { closeAddTask(); setTimeout(() => setIsSuggestOpen(true), 400); }} onAdd={(title, detail, dueDate) => {
+      <AddTaskSheet visible={isAddTaskOpen} onClose={closeAddTask} editing={editingTask} prefill={pickedTemplate} onOpenSuggestions={() => { closeAddTask(); openAfterSheetCloses(() => setIsSuggestOpen(true)); }} onAdd={(title, detail, dueDate) => {
         const nextTasks = editingTask
           ? tasks.map((task) => task.id === editingTask.id ? { ...task, title, detail: detail || task.detail, dueDate } : task)
           : [...tasks, { id: `task-${Date.now()}`, title, detail: detail || '직접 추가한 준비 항목', done: false, ...(dueDate ? { dueDate } : {}), ...(pickedTemplate ? { templateId: pickedTemplate.id } : {}) }];
         updateData({ ...data, tasks: nextTasks });
         closeAddTask();
       }} />
-      <ChecklistSuggestSheet visible={isSuggestOpen} onClose={() => setIsSuggestOpen(false)} addedIds={new Set(tasks.map((task) => task.templateId).filter((id): id is string => Boolean(id)))} onPick={(item) => { setIsSuggestOpen(false); setPickedTemplate(item); setTimeout(() => setIsAddTaskOpen(true), 400); }} />
+      <ChecklistSuggestSheet visible={isSuggestOpen} onClose={() => setIsSuggestOpen(false)} addedIds={new Set(tasks.map((task) => task.templateId).filter((id): id is string => Boolean(id)))} onPick={(item) => { setIsSuggestOpen(false); setPickedTemplate(item); openAfterSheetCloses(() => setIsAddTaskOpen(true)); }} />
 
       {selected && <RankHistorySheet visible={isHistoryOpen} history={selected.history} onClose={() => setIsHistoryOpen(false)} onSave={saveRankHistory} />}
 

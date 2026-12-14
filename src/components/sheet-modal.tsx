@@ -8,6 +8,14 @@ type Props = {
   children: ReactNode;
 };
 
+// iOS는 모달이 닫히는 중에 다른 모달을 띄우면 새 모달이 안 뜨고 화면 터치가 막힌다.
+// 시트에서 다른 시트로 넘어갈 때는 닫힘 애니메이션(260ms)과 모달 해제가 끝난 뒤에 연다.
+export const SHEET_SWITCH_DELAY_MS = 500;
+
+export function openAfterSheetCloses(open: () => void) {
+  setTimeout(open, SHEET_SWITCH_DELAY_MS);
+}
+
 // Modal의 animationType="slide"는 흐린 배경까지 통째로 밀어 올려서, 배경은 제자리에서 흐려지고 시트만 아래에서 올라오게 따로 움직인다.
 export function SheetModal({ visible, onRequestClose, backdropColor = 'rgba(33, 55, 46, 0.28)', children }: Props) {
   const { height } = useWindowDimensions();

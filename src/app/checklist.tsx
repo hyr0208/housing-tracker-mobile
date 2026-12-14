@@ -4,6 +4,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { useFocusEffect } from 'expo-router';
 import { AddTaskSheet } from '@/components/add-task-sheet';
 import { ChecklistSuggestSheet } from '@/components/checklist-suggest-sheet';
+import { openAfterSheetCloses } from '@/components/sheet-modal';
 import type { ChecklistTemplateItem } from '@/data/checklist-templates';
 import { formatTaskDue } from '@/services/schedule';
 import { defaultAppData, loadAppData, saveAppData, subscribeToAppData, type AppData, type ChecklistTask } from '@/data/storage';
@@ -88,12 +89,12 @@ export default function ChecklistScreen() {
   const pickTemplate = (item: ChecklistTemplateItem) => {
     setIsSuggestOpen(false);
     setPickedTemplate(item);
-    setTimeout(() => setIsAddOpen(true), 400);
+    openAfterSheetCloses(() => setIsAddOpen(true));
   };
 
   const openSuggestionsFromAdd = () => {
     closeAddSheet();
-    setTimeout(() => setIsSuggestOpen(true), 400);
+    openAfterSheetCloses(() => setIsSuggestOpen(true));
   };
 
   return (
