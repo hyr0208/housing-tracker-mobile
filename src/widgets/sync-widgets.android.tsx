@@ -4,11 +4,13 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { requestWidgetUpdate } from 'react-native-android-widget';
 import { MyTurnAndroidWidget } from './my-turn-android-widget';
-import { COMPACT_WIDTH_DP, WIDGET_SNAPSHOT_KEY } from './widget-task-handler';
+import { WIDGET_NAMES, WIDGET_SNAPSHOT_KEY } from './widget-task-handler';
 import type { WidgetSnapshot } from './widget-snapshot';
 
 // 앱이 꺼져 있을 때도 위젯이 같은 값을 그리도록 저장해 두고, 지금 놓인 위젯은 바로 다시 그린다.
 export async function syncWidgets(snapshot: WidgetSnapshot) {
   await AsyncStorage.setItem(WIDGET_SNAPSHOT_KEY, JSON.stringify(snapshot));
-  await requestWidgetUpdate({ widgetName: 'MyTurn', renderWidget: (info) => <MyTurnAndroidWidget {...snapshot} compact={info.width < COMPACT_WIDTH_DP} /> });
+  for (const widgetName of WIDGET_NAMES) {
+    await requestWidgetUpdate({ widgetName, renderWidget: () => <MyTurnAndroidWidget {...snapshot} compact={widgetName === 'MyTurnSmall'} /> });
+  }
 }

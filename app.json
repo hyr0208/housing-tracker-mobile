@@ -74,16 +74,28 @@
         {
           "widgets": [
             {
+              "name": "MyTurnSmall",
+              "label": "내 차례 (작게)",
+              "description": "순번과 예상 시기",
+              "minWidth": "110dp",
+              "minHeight": "110dp",
+              "targetCellWidth": 2,
+              "targetCellHeight": 2,
+              "previewImage": "./assets/images/widget-preview-small.png",
+              "updatePeriodMillis": 3600000,
+              "resizeMode": "none"
+            },
+            {
               "name": "MyTurn",
               "label": "내 차례",
               "description": "가장 가까운 신청의 예비순번과 예상 시기",
-              "minWidth": "110dp",
+              "minWidth": "250dp",
               "minHeight": "110dp",
-              "targetCellWidth": 3,
+              "targetCellWidth": 4,
               "targetCellHeight": 2,
               "previewImage": "./assets/images/widget-preview.png",
               "updatePeriodMillis": 3600000,
-              "resizeMode": "horizontal|vertical"
+              "resizeMode": "none"
             }
           ]
         }
