@@ -6,7 +6,8 @@ import type { WidgetSnapshot } from './widget-snapshot';
 
 // 안드로이드 홈 화면 위젯. 홈 카드처럼 순번을 크게, 예상 시기는 흰 칩으로 보여준다.
 // 어디를 눌러도 앱을 열도록 안쪽 영역에도 OPEN_APP을 단다.
-export function MyTurnAndroidWidget({ complexName, rank, estimate, detail }: WidgetSnapshot) {
+// 2칸 너비처럼 좁게 줄이면 대기인원 칩과 집 그림을 빼고 순번·예상 시기만 남긴다.
+export function MyTurnAndroidWidget({ complexName, rank, estimate, detail, compact = false }: WidgetSnapshot & { compact?: boolean }) {
   const rankNumber = rank.replace(/번$/, '');
   return (
     <FlexWidget
@@ -19,7 +20,7 @@ export function MyTurnAndroidWidget({ complexName, rank, estimate, detail }: Wid
           <ImageWidget image={require('../../assets/images/widget-icon.png')} imageWidth={18} imageHeight={18} radius={5} />
           <TextWidget text="내 차례" style={{ fontSize: 12, fontWeight: 'bold', color: '#3f8a72', marginLeft: 6 }} />
         </FlexWidget>
-        {detail ? <TextWidget text={detail} style={{ fontSize: 11, fontWeight: '600', color: '#3f8a72', backgroundColor: 'rgba(255, 255, 255, 0.7)', borderRadius: 8, paddingHorizontal: 7, paddingVertical: 3 }} /> : <TextWidget text="" style={{ fontSize: 1 }} />}
+        {detail && !compact ? <TextWidget text={detail} style={{ fontSize: 11, fontWeight: '600', color: '#3f8a72', backgroundColor: 'rgba(255, 255, 255, 0.7)', borderRadius: 8, paddingHorizontal: 7, paddingVertical: 3 }} /> : <TextWidget text="" style={{ fontSize: 1 }} />}
       </FlexWidget>
       <TextWidget text={complexName} maxLines={1} truncate="END" style={{ fontSize: 15, fontWeight: 'bold', color: '#29483d', marginTop: 8 }} />
       </FlexWidget>
@@ -31,7 +32,7 @@ export function MyTurnAndroidWidget({ complexName, rank, estimate, detail }: Wid
           </FlexWidget>
           <TextWidget text={estimate} maxLines={1} truncate="END" style={{ fontSize: 11, fontWeight: 'bold', color: '#246b57', backgroundColor: 'rgba(255, 255, 255, 0.85)', borderRadius: 9, paddingHorizontal: 8, paddingVertical: 4 }} />
         </FlexWidget>
-        <ImageWidget image={require('../../assets/images/widget-house.png')} imageWidth={48} imageHeight={46} />
+        {compact ? <TextWidget text="" style={{ fontSize: 1 }} /> : <ImageWidget image={require('../../assets/images/widget-house.png')} imageWidth={48} imageHeight={46} />}
       </FlexWidget>
     </FlexWidget>
   );

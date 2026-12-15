@@ -61,7 +61,8 @@
               "ios": {
                 "supportedFamilies": [
                   "systemSmall",
-                  "systemMedium"
+                  "systemMedium",
+                  "accessoryRectangular"
                 ]
               }
             }
@@ -76,12 +77,13 @@
               "name": "MyTurn",
               "label": "내 차례",
               "description": "가장 가까운 신청의 예비순번과 예상 시기",
-              "minWidth": "180dp",
+              "minWidth": "110dp",
               "minHeight": "110dp",
               "targetCellWidth": 3,
               "targetCellHeight": 2,
               "previewImage": "./assets/images/widget-preview.png",
-              "updatePeriodMillis": 3600000
+              "updatePeriodMillis": 3600000,
+              "resizeMode": "horizontal|vertical"
             }
           ]
         }

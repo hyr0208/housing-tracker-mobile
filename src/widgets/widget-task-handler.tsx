@@ -7,6 +7,8 @@ import { MyTurnAndroidWidget } from './my-turn-android-widget';
 import { EMPTY_WIDGET_SNAPSHOT, type WidgetSnapshot } from './widget-snapshot';
 
 export const WIDGET_SNAPSHOT_KEY = 'housing-tracker.widget-snapshot';
+// 이보다 좁으면(대략 2칸) 줄인 모양으로 그린다.
+export const COMPACT_WIDTH_DP = 200;
 
 // 앱이 꺼져 있을 때 안드로이드가 위젯을 그려 달라고 하면, 앱이 마지막으로 저장해 둔 값으로 그린다.
 export async function widgetTaskHandler(props: WidgetTaskHandlerProps) {
@@ -18,5 +20,5 @@ export async function widgetTaskHandler(props: WidgetTaskHandlerProps) {
   } catch {
     // 저장된 값이 없거나 깨졌으면 빈 위젯을 보여준다.
   }
-  props.renderWidget(<MyTurnAndroidWidget {...snapshot} />);
+  props.renderWidget(<MyTurnAndroidWidget {...snapshot} compact={props.widgetInfo.width < COMPACT_WIDTH_DP} />);
 }

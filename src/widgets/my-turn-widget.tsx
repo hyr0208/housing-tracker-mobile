@@ -14,6 +14,16 @@ const MyTurnWidget = (props: WidgetSnapshot, environment: WidgetEnvironment) => 
   const accent = '#3f8a72';
   const isSmall = environment.widgetFamily === 'systemSmall';
   const rankNumber = props.rank.replace(/번$/, '');
+  // 잠금 화면(직사각형)은 시스템이 한 가지 색으로 칠하므로 글자만 간단히 보여준다.
+  if (environment.widgetFamily === 'accessoryRectangular') {
+    return (
+      <VStack alignment="leading" spacing={1} modifiers={[containerBackground('#00000000', 'widget')]}>
+        <Text modifiers={[font({ size: 12, weight: 'semibold' }), lineLimit(1)]}>{props.complexName}</Text>
+        <Text modifiers={[font({ size: 20, weight: 'heavy' })]}>{props.rank}</Text>
+        <Text modifiers={[font({ size: 11, weight: 'medium' }), lineLimit(1)]}>{props.estimate}</Text>
+      </VStack>
+    );
+  }
   return (
     <VStack
       alignment="leading"
