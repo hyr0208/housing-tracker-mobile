@@ -3,11 +3,11 @@
 
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import type { WidgetTaskHandlerProps } from 'react-native-android-widget';
-import { MyTurnAndroidWidget } from './my-turn-android-widget';
+import { MyTurnAndroidRowWidget, MyTurnAndroidWidget } from './my-turn-android-widget';
 import { EMPTY_WIDGET_SNAPSHOT, type WidgetSnapshot } from './widget-snapshot';
 
 export const WIDGET_SNAPSHOT_KEY = 'housing-tracker.widget-snapshot';
-// 아이폰처럼 작은·중간 두 가지 위젯을 둔다. 안드로이드 칸은 세로가 길어서 정사각형에 가까운 3×2를 작은 위젯으로, 4×2를 중간 위젯으로 한다. 작은 위젯은 순번·예상 시기만 보여준다.
+// 화면을 덜 차지하도록 작은(2×2) 위젯과 가로 한 줄(4×1) 위젯 두 가지를 둔다. 작은 위젯은 순번·예상 시기만 보여준다.
 export const WIDGET_NAMES = ['MyTurnSmall', 'MyTurn'] as const;
 
 // 앱이 꺼져 있을 때 안드로이드가 위젯을 그려 달라고 하면, 앱이 마지막으로 저장해 둔 값으로 그린다.
@@ -20,5 +20,9 @@ export async function widgetTaskHandler(props: WidgetTaskHandlerProps) {
   } catch {
     // 저장된 값이 없거나 깨졌으면 빈 위젯을 보여준다.
   }
-  props.renderWidget(<MyTurnAndroidWidget {...snapshot} compact={props.widgetInfo.widgetName === 'MyTurnSmall'} />);
+  props.renderWidget(renderMyTurnWidget(props.widgetInfo.widgetName, snapshot));
+}
+
+export function renderMyTurnWidget(widgetName: string, snapshot: WidgetSnapshot) {
+  return widgetName === 'MyTurnSmall' ? <MyTurnAndroidWidget {...snapshot} compact /> : <MyTurnAndroidRowWidget {...snapshot} />;
 }
