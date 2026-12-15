@@ -1,5 +1,5 @@
 import * as Notifications from 'expo-notifications';
-import type { ChecklistTask, ScheduleEvent, ScheduleKind } from '@/data/storage';
+import type { ChecklistTask, HousingApplication, ScheduleEvent, ScheduleKind } from '@/data/storage';
 
 export const SCHEDULE_KINDS: { key: ScheduleKind; label: string }[] = [
   { key: 'apply', label: '접수' },
@@ -131,4 +131,39 @@ export async function syncTaskReminders(tasks: ChecklistTask[] = []) {
       });
     }
   }
+}
+
+const RANK_REMINDER_PREFIX = 'rank-check-';
+const RANK_REMINDER_INTERVAL_DAYS = 30;
+
+/**
+ * 마지막으로 순번을 기록한 날로부터 한 달마다 '순번 확인' 알림을 하나 예약한다.
+ * 기록이 쌓일수록 예상 시기가 정확해져서, 잊지 않고 기록하게 돕는다. 순번을 새로 기록하면 다시 한 달 뒤로 미뤄진다.
+ */
+export async function syncRankReminder(applications: HousingApplication[] = []) {
+  const scheduled = await Notifications.getAllScheduledNotificationsAsync();
+  await Promise.all(scheduled
+    .filter((item) => item.identifier.startsWith(RANK_REMINDER_PREFIX))
+    .map((item) => Notifications.cancelScheduledNotificationAsync(item.identifier)));
+  const lastRecorded = applications
+    .flatMap((application) => application.history.map((snapshot) => snapshot.recordedAt))
+    .filter((value) => /^\d{4}-\d{2}-\d{2}/.test(value))
+    .sort()
+    .pop();
+  if (!lastRecorded) return;
+
+  const at = startOfDay(lastRecorded.slice(0, 10));
+  at.setHours(10, 0, 0, 0);
+  do at.setDate(at.getDate() + RANK_REMINDER_INTERVAL_DAYS);
+  while (at.getTime() <= Date.now());
+  await Notifications.scheduleNotificationAsync({
+    identifier: `${RANK_REMINDER_PREFIX}next`,
+    content: {
+      title: '순번이 바뀌었는지 확인해 볼까요?',
+      body: '마지막 기록 후 한 달이 지났어요. 지금 순번을 기록하면 내 차례 예상 시기가 더 정확해져요.',
+      sound: 'default',
+      data: { inApp: true },
+    },
+    trigger: { type: Notifications.SchedulableTriggerInputTypes.DATE, date: at },
+  });
 }

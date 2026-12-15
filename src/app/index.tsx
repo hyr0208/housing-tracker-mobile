@@ -38,7 +38,7 @@ import { ChecklistSuggestSheet } from '@/components/checklist-suggest-sheet';
 import type { ChecklistTemplateItem } from '@/data/checklist-templates';
 import { tipOfWeek, type TipAction } from '@/data/home-tips';
 import { AddEventSheet } from '@/components/add-event-sheet';
-import { formatDday, formatEventDate, formatTaskDue, kindLabel, syncScheduleReminders, syncTaskReminders, upcomingEvents } from '@/services/schedule';
+import { formatDday, formatEventDate, formatTaskDue, kindLabel, syncRankReminder, syncScheduleReminders, syncTaskReminders, upcomingEvents } from '@/services/schedule';
 import { TrendChart } from '@/components/trend-chart';
 import { RankHistorySheet } from '@/components/rank-history-sheet';
 import { ComplexInfoPanel } from '@/components/complex-info';
@@ -107,6 +107,13 @@ function noticeStage({ applyBegin, applyEnd }: ComplexSearchResult) {
   if (applyEnd && today > applyEnd) return '접수 마감 · 발표 전';
   return '접수 중';
 }
+
+// 처음 쓰는 사람이 무엇부터 할지 알 수 있게 빈 홈에 보여주는 3단계.
+const ONBOARDING_STEPS = [
+  { title: '단지 검색', body: '지역과 단지명으로 신청한 단지나 공고를 찾아요.' },
+  { title: '예비순번 입력', body: '지금 순번을 적어 두면 내 차례 예상 시기를 계산해요.' },
+  { title: '알림 받기', body: '대기인원이나 공가, 새 공고가 바뀌면 알려드려요.' },
+];
 
 function greetingFor(hour: number) {
   if (hour >= 5 && hour < 11) return '좋은 아침이에요';
@@ -341,6 +348,14 @@ export default function HomeScreen() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isReady]);
 
+  // 마지막 순번 기록일이 바뀔 때만 '순번 확인' 알림을 다시 예약한다.
+  const lastRankKey = data.applications.flatMap((application) => application.history.map((snapshot) => snapshot.recordedAt)).sort().pop() ?? '';
+  useEffect(() => {
+    if (!isReady) return;
+    void syncRankReminder(data.applications).catch(() => undefined);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isReady, lastRankKey]);
+
   // 서버가 보낸 푸시(대기·공가 변동)는 앱 밖에서 도착하므로, 받거나 알림 트레이에 남아 있는 것을 알림 센터에 옮겨 담는다.
   useEffect(() => {
     if (!isReady) return;
@@ -364,6 +379,16 @@ export default function HomeScreen() {
       handledPushRef.current = push.request.identifier;
       // 다음에 앱을 켤 때 같은 알림으로 다시 이동하지 않게 지운다.
       Notifications.clearLastNotificationResponse();
+      // 한 달마다 오는 '순번 확인' 알림은 첫 신청의 순번 기록 창을 바로 연다.
+      if (push.request.identifier.startsWith('rank-check-')) {
+        const application = applicationsRef.current[0];
+        if (application) {
+          setSelectedId(application.id);
+          setDraftRank(String(application.rank));
+          setIsRankOpen(true);
+        }
+        return;
+      }
       const target = pushTargetOf(push);
       if (target.screen === 'notices') {
         router.navigate('/notices');
@@ -915,6 +940,11 @@ export default function HomeScreen() {
               <Text style={styles.heroMeta}>{applicationTypeLabel(selected)}  ·  {selected.area}</Text>
               <Text style={styles.rankLabel}>현재 예비순번</Text>
               <View style={styles.rankLine}><Text style={styles.heroRank}>{selected.rank}<Text style={styles.rankUnit}>번</Text></Text>{estimatedRank !== undefined ? <View style={styles.changeBox}><Text style={styles.changeText}>예상 {estimatedRank}번</Text><Text style={styles.changeLabel}>대기인원 감소 기준 추정</Text></View> : <View style={styles.changeBox}><Text style={styles.changeText}>↓ {rankChange}계단</Text><Text style={styles.changeLabel}>지난 확인 대비</Text></View>}</View>
+              {/* 예상 시기는 대기현황 시트 안에 있어 찾기 어렵다는 문의가 있어 홈 카드에서도 보여준다. */}
+              <Pressable style={styles.heroEstimate} onPress={() => setStatusSheet('waiting')} accessibilityRole="button">
+                <Text style={styles.heroEstimateLabel}>내 차례까지</Text>
+                <Text style={styles.heroEstimateValue}>{waitEstimateShort ?? '예상 시기 보기'}  ›</Text>
+              </Pressable>
               <Pressable style={styles.detailButton} onPress={() => { setDraftRank(String(selected.rank)); setIsRankOpen(true); }}><Text style={styles.detailText}>순번 업데이트  →</Text></Pressable>
             </View>
             <HomeIllustration />
@@ -959,6 +989,12 @@ export default function HomeScreen() {
             <View style={styles.guestIcon}><Text style={styles.guestIconText}>♧</Text></View>
             <Text style={styles.guestTitle}>{isLoggedIn ? '신청 내역을 추가해보세요' : '내 신청을 안전하게 관리해요'}</Text>
             <Text style={styles.guestBody}>{isLoggedIn ? '공고명과 예비순번을 등록하면 변동 알림을 받을 수 있어요.' : '로그인 후 예비순번과 신청 정보를 등록하면 변동 알림을 받을 수 있어요.'}</Text>
+            <View style={styles.onboardingSteps}>
+              {ONBOARDING_STEPS.map((step, index) => <View key={step.title} style={styles.onboardingStep}>
+                <View style={styles.onboardingNumber}><Text style={styles.onboardingNumberText}>{index + 1}</Text></View>
+                <View style={styles.onboardingCopy}><Text style={styles.onboardingTitle}>{step.title}</Text><Text style={styles.onboardingBody}>{step.body}</Text></View>
+              </View>)}
+            </View>
             <Pressable style={styles.guestButton} onPress={() => isLoggedIn ? setIsAddOpen(true) : setIsProfileOpen(true)}><Text style={styles.guestButtonText}>{isLoggedIn ? '신청 내역 추가하기  →' : '로그인하기  →'}</Text></Pressable>
           </View>}
         </ScrollView>
@@ -1161,7 +1197,10 @@ const styles = StyleSheet.create({
   changeBox: { marginTop: 8, marginLeft: 2 },
   changeText: { color: '#428b72', backgroundColor: '#c8e8db', overflow: 'hidden', borderRadius: 5, paddingHorizontal: 6, paddingVertical: 4, fontSize: 12, fontWeight: '600' },
   changeLabel: { color: '#75a794', fontSize: 10, marginTop: 5 },
-  detailButton: { marginTop: 15 },
+  heroEstimate: { alignSelf: 'flex-start', flexDirection: 'row', alignItems: 'baseline', gap: 6, marginTop: 10, paddingHorizontal: 10, paddingVertical: 6, borderRadius: 9, backgroundColor: 'rgba(255, 255, 255, 0.7)' },
+  heroEstimateLabel: { color: '#5d8a79', fontSize: 11, fontWeight: '700' },
+  heroEstimateValue: { color: '#246b57', fontSize: 13, fontWeight: '800' },
+  detailButton: { marginTop: 12 },
   detailText: { color: '#38856d', fontSize: 12, fontWeight: '800' },
   statusShortcuts: { marginHorizontal: 16, marginTop: 12 },
   statusShortcutWide: { flex: 0, marginTop: 9 },
@@ -1200,6 +1239,13 @@ const styles = StyleSheet.create({
   guestIconText: { color: '#438d75', fontSize: 26 },
   guestTitle: { color: '#2e5e4e', fontSize: 19, fontWeight: '800', letterSpacing: -0.7, marginTop: 18 },
   guestBody: { color: '#78968a', fontSize: 13, lineHeight: 21, textAlign: 'center', marginTop: 8 },
+  onboardingSteps: { alignSelf: 'stretch', marginTop: 18, gap: 10 },
+  onboardingStep: { flexDirection: 'row', alignItems: 'flex-start', gap: 11, backgroundColor: 'rgba(255, 255, 255, 0.65)', borderRadius: 13, padding: 12 },
+  onboardingNumber: { width: 24, height: 24, borderRadius: 12, backgroundColor: '#3f8a72', alignItems: 'center', justifyContent: 'center' },
+  onboardingNumberText: { color: '#fff', fontSize: 12, fontWeight: '800' },
+  onboardingCopy: { flex: 1 },
+  onboardingTitle: { color: '#2e5e4e', fontSize: 14, fontWeight: '800' },
+  onboardingBody: { color: '#6f8d81', fontSize: 12, lineHeight: 18, marginTop: 2 },
   guestButton: { width: '100%', height: 46, borderRadius: 11, backgroundColor: '#f6d900', alignItems: 'center', justifyContent: 'center', marginTop: 20 },
   guestButtonText: { color: '#302e00', fontSize: 13, fontWeight: '800' },
   illustration: { position: 'absolute', right: 0, bottom: 0, width: '52%', height: '69%' },
