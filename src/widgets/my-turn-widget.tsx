@@ -1,28 +1,49 @@
 'use no memo';
 // 위젯은 앱 화면 밖에서 함수로 그려져서 React Compiler가 넣는 훅(useMemoCache)을 쓸 수 없다.
 
-import { HStack, Spacer, Text, VStack } from '@expo/ui/swift-ui';
-import { containerBackground, font, foregroundStyle, frame, lineLimit } from '@expo/ui/swift-ui/modifiers';
+import { HStack, Image, Spacer, Text, VStack } from '@expo/ui/swift-ui';
+import { background, containerBackground, cornerRadius, font, foregroundStyle, frame, lineLimit, padding } from '@expo/ui/swift-ui/modifiers';
 import { createWidget, type WidgetEnvironment } from 'expo-widgets';
 import type { WidgetSnapshot } from './widget-snapshot';
 
-// iOS 홈 화면 위젯. 'widget' 함수 안에서는 바깥 상수를 못 쓰므로 색도 안에서 정한다.
+// iOS 홈 화면 위젯. 안드로이드 위젯과 같이 순번을 크게, 예상 시기는 흰 칩으로 보여준다.
+// 'widget' 함수 안에서는 바깥 상수를 못 쓰므로 색도 안에서 정한다.
 const MyTurnWidget = (props: WidgetSnapshot, environment: WidgetEnvironment) => {
   'widget';
   const green = '#246b57';
-  const muted = '#5d8a79';
+  const accent = '#3f8a72';
   const isSmall = environment.widgetFamily === 'systemSmall';
+  const rankNumber = props.rank.replace(/번$/, '');
   return (
-    <VStack alignment="leading" spacing={4} modifiers={[frame({ maxWidth: 10000, maxHeight: 10000, alignment: 'topLeading' }), containerBackground('#e1f2ea', 'widget')]}>
-      <HStack>
-        <Text modifiers={[font({ size: 11, weight: 'bold' }), foregroundStyle(muted)]}>내 차례</Text>
+    <VStack
+      alignment="leading"
+      spacing={0}
+      modifiers={[
+        frame({ maxWidth: 10000, maxHeight: 10000, alignment: 'topLeading' }),
+        containerBackground({ type: 'linearGradient', colors: ['#eef8f3', '#d3ecdf'], startPoint: { x: 0, y: 0 }, endPoint: { x: 1, y: 1 } }, 'widget'),
+      ]}
+    >
+      <HStack spacing={5}>
+        <Image systemName="house.fill" size={12} color={accent} />
+        <Text modifiers={[font({ size: 12, weight: 'bold' }), foregroundStyle(accent)]}>내 차례</Text>
         <Spacer />
-        {!isSmall && props.detail ? <Text modifiers={[font({ size: 11, weight: 'semibold' }), foregroundStyle(muted)]}>{props.detail}</Text> : null}
+        {!isSmall && props.detail ? (
+          <Text modifiers={[font({ size: 11, weight: 'semibold' }), foregroundStyle(accent), padding({ horizontal: 7, vertical: 3 }), background('#ffffffb3'), cornerRadius(8)]}>{props.detail}</Text>
+        ) : null}
       </HStack>
-      <Text modifiers={[font({ size: 13, weight: 'bold' }), foregroundStyle(green), lineLimit(1)]}>{props.complexName}</Text>
+      <Text modifiers={[font({ size: 15, weight: 'bold' }), foregroundStyle('#29483d'), lineLimit(1), padding({ top: 6 })]}>{props.complexName}</Text>
       <Spacer />
-      <Text modifiers={[font({ size: isSmall ? 34 : 40, weight: 'heavy' }), foregroundStyle(green)]}>{props.rank}</Text>
-      <Text modifiers={[font({ size: 11, weight: 'semibold' }), foregroundStyle(muted), lineLimit(2)]}>{props.estimate}</Text>
+      <HStack alignment="bottom">
+        <VStack alignment="leading" spacing={4}>
+          <HStack alignment="lastTextBaseline" spacing={2}>
+            <Text modifiers={[font({ size: 42, weight: 'heavy' }), foregroundStyle(green)]}>{rankNumber}</Text>
+            {rankNumber !== '-' ? <Text modifiers={[font({ size: 15, weight: 'bold' }), foregroundStyle(green)]}>번</Text> : null}
+          </HStack>
+          <Text modifiers={[font({ size: 11, weight: 'bold' }), foregroundStyle(green), lineLimit(1), padding({ horizontal: 8, vertical: 4 }), background('#ffffffd9'), cornerRadius(9)]}>{props.estimate}</Text>
+        </VStack>
+        {!isSmall ? <Spacer /> : null}
+        {!isSmall ? <Image systemName="house.fill" size={40} color={green} /> : null}
+      </HStack>
     </VStack>
   );
 };
