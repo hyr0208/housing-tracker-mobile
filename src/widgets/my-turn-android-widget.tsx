@@ -6,7 +6,7 @@ import type { WidgetSnapshot } from './widget-snapshot';
 
 // 안드로이드 홈 화면 위젯. 홈 카드처럼 순번을 크게, 예상 시기는 흰 칩으로 보여준다.
 // 어디를 눌러도 앱을 열도록 안쪽 영역에도 OPEN_APP을 단다.
-// 작은(2×2) 위젯은 대기인원 칩 대신 집 그림을 머리글에 두고, 순번을 더 크게 보여준다.
+// 작은(3×2) 위젯은 대기인원 칩 대신 집 그림을 머리글에 두고, 순번을 더 크게 보여준다.
 export function MyTurnAndroidWidget({ complexName, rank, estimate, detail, compact = false }: WidgetSnapshot & { compact?: boolean }) {
   const rankNumber = rank.replace(/번$/, '');
   return (
