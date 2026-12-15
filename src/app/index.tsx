@@ -45,6 +45,8 @@ import { ComplexInfoPanel } from '@/components/complex-info';
 import { syncPublicWait } from '@/services/public-sync';
 import { estimateWait, formatWaitEstimate, shortWaitEstimate } from '@/services/wait-estimate';
 import { checkStoreUpdate } from '@/services/app-update';
+import { syncWidgets } from '@/widgets/sync-widgets';
+import { buildWidgetSnapshot } from '@/widgets/widget-snapshot';
 import { searchComplexes, type ComplexSearchResult } from '@/services/complex-search';
 import { fetchLhVacancyStatus } from '@/services/lh-vacancy';
 import { prepareNotifications } from '@/services/notifications';
@@ -347,6 +349,13 @@ export default function HomeScreen() {
     return () => clearTimeout(timer);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isReady]);
+
+  // 홈 화면 위젯에 홈 카드와 같은 값(첫 신청의 순번·예상 시기)을 넘긴다. 값이 바뀔 때만 다시 그린다.
+  const widgetSnapshotKey = JSON.stringify(buildWidgetSnapshot(data.applications[0]));
+  useEffect(() => {
+    if (!isReady) return;
+    void syncWidgets(JSON.parse(widgetSnapshotKey)).catch(() => undefined);
+  }, [isReady, widgetSnapshotKey]);
 
   // 마지막 순번 기록일이 바뀔 때만 '순번 확인' 알림을 다시 예약한다.
   const lastRankKey = data.applications.flatMap((application) => application.history.map((snapshot) => snapshot.recordedAt)).sort().pop() ?? '';

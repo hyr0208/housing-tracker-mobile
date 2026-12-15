@@ -48,6 +48,43 @@
             "imageWidth": 64
           }
         }
+      ],
+      [
+        "expo-widgets",
+        {
+          "groupIdentifier": "group.kr.co.uulab.housingtracker",
+          "widgets": [
+            {
+              "name": "MyTurn",
+              "displayName": "내 차례",
+              "description": "가장 가까운 신청의 예비순번과 예상 시기를 보여줘요.",
+              "ios": {
+                "supportedFamilies": [
+                  "systemSmall",
+                  "systemMedium"
+                ]
+              }
+            }
+          ]
+        }
+      ],
+      [
+        "react-native-android-widget",
+        {
+          "widgets": [
+            {
+              "name": "MyTurn",
+              "label": "내 차례",
+              "description": "가장 가까운 신청의 예비순번과 예상 시기",
+              "minWidth": "180dp",
+              "minHeight": "110dp",
+              "targetCellWidth": 3,
+              "targetCellHeight": 2,
+              "previewImage": "./assets/images/widget-preview.png",
+              "updatePeriodMillis": 3600000
+            }
+          ]
+        }
       ]
     ],
     "experiments": {
