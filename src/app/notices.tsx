@@ -1,8 +1,8 @@
 import { useEffect, useState } from 'react';
+import { TabScreen } from '@/components/tab-screen';
 import { useLocalSearchParams } from 'expo-router';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import Animated, { Easing, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
-import { SafeAreaView } from 'react-native-safe-area-context';
 import { NoticeAlertsSection } from '@/components/notice-alerts';
 import { WaitingExplore } from '@/components/waiting-explore';
 
@@ -48,7 +48,7 @@ export default function NoticesScreen() {
 
   return (
     // Android에서 탭을 다시 누르면 맨 위로 올라가려면 ScrollView가 화면의 첫 자식 줄에 있어야 해서, 바깥 View 없이 SafeAreaView를 루트로 둔다.
-    <SafeAreaView style={styles.screen} edges={['top']}>
+    <TabScreen style={styles.screen} edges={['top']}>
         <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
           <Text style={styles.eyebrow}>NEW NOTICES</Text>
           <Text style={styles.title}>{mode === 'notices' ? '모집공고' : '단지별 대기현황'}</Text>
@@ -62,7 +62,7 @@ export default function NoticesScreen() {
             {hasOpenedWaiting && <View style={mode === 'waiting' ? undefined : styles.hidden}><WaitingExplore /></View>}
           </Animated.View>
         </ScrollView>
-    </SafeAreaView>
+    </TabScreen>
   );
 }
 

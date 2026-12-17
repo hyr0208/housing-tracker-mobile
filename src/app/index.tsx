@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { TabScreen } from '@/components/tab-screen';
 import {
   AppState,
   KeyboardAvoidingView,
@@ -11,7 +12,7 @@ import {
   View,
 } from 'react-native';
 import { openAfterSheetCloses, SheetModal } from '@/components/sheet-modal';
-import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { SymbolView } from 'expo-symbols';
 import { useRouter } from 'expo-router';
 import {
@@ -953,7 +954,7 @@ export default function HomeScreen() {
 
   return (
     // Android에서 탭을 다시 누르면 맨 위로 올라가려면 ScrollView가 화면의 첫 자식 줄에 있어야 해서, 바깥 View 없이 SafeAreaView를 루트로 둔다.
-    <SafeAreaView style={styles.screen} edges={['top']}>
+    <TabScreen style={styles.screen} edges={['top']}>
         <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: insets.bottom + 92 }}>
           <View style={styles.header}>
             <View style={styles.brandLine}>
@@ -1192,7 +1193,7 @@ export default function HomeScreen() {
       </SheetModal>
 
       {dialog && !isAddOpen && !isRankOpen && !isNotificationOpen && !isProfileOpen && <View style={styles.dialogLayer}><CustomDialog dialog={dialog} onDismiss={() => setDialog(null)} /></View>}
-    </SafeAreaView>
+    </TabScreen>
   );
 }
 

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import { TabScreen } from '@/components/tab-screen';
 import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
 import { useFocusEffect } from 'expo-router';
 import { AddTaskSheet } from '@/components/add-task-sheet';
 import { ChecklistSuggestSheet } from '@/components/checklist-suggest-sheet';
@@ -99,7 +99,7 @@ export default function ChecklistScreen() {
 
   return (
     // Android에서 탭을 다시 누르면 맨 위로 올라가려면 ScrollView가 화면의 첫 자식 줄에 있어야 해서, 바깥 View 없이 SafeAreaView를 루트로 둔다.
-    <SafeAreaView style={styles.screen} edges={['top']}>
+    <TabScreen style={styles.screen} edges={['top']}>
         <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
           <Text style={styles.eyebrow}>MOVE-IN CHECKLIST</Text>
           <Text style={styles.title}>입주 준비 체크리스트</Text>
@@ -127,7 +127,7 @@ export default function ChecklistScreen() {
       <Modal visible={Boolean(dialog)} transparent animationType="fade" onRequestClose={() => setDialog(null)}>
         <View style={styles.dialogBackdrop}><View style={styles.dialogCard}><View style={styles.dialogIcon}><Text style={styles.dialogIconText}>!</Text></View><Text style={styles.dialogTitle}>{dialog?.title}</Text><Text style={styles.dialogMessage}>{dialog?.message}</Text><View style={styles.dialogActions}><Pressable style={styles.dialogCancelButton} onPress={() => setDialog(null)}><Text style={styles.dialogCancelText}>취소</Text></Pressable><Pressable style={styles.dialogConfirmButton} onPress={() => { const action = dialog?.onConfirm; setDialog(null); action?.(); }}><Text style={styles.dialogConfirmText}>삭제</Text></Pressable></View></View></View>
       </Modal>
-    </SafeAreaView>
+    </TabScreen>
   );
 }
 
