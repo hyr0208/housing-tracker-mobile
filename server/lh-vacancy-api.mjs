@@ -90,24 +90,38 @@ async function searchLhComplexes(keyword, brtcCode) {
   return all;
 }
 
-function findLhComplex(rows, { complexName, title }) {
-  const targets = [complexName, title].map(normalize).filter(Boolean);
-  const exactMatches = rows.filter((row) => {
-    const name = normalize(row.sbdLgoNm);
-    return targets.some((target) => name === target || name.includes(target) || target.includes(name));
-  });
-  if (exactMatches.length === 1) return exactMatches[0];
+// 이름이 비슷한 단지가 여럿 나올 수 있어서(예: 위례31·위례35단지) 점수로 고른다.
+// 단지명이 같으면 가장 높고, 공급유형(국민임대 등)과 시군구가 맞으면 더한다. 애매하면 엉뚱한 단지를 보여주느니 '못 찾음'으로 둔다.
+function scoreLhComplex(row, { complexName, title, area, suplyTy }) {
+  const name = normalize(row.sbdLgoNm);
+  const target = normalize(complexName);
+  let score = 0;
+  if (name === target) score += 100;
+  else if (target && (name.includes(target) || target.includes(name))) score += 50 - Math.min(20, Math.abs(name.length - target.length) * 2);
+  else if (normalize(title).includes(name) && name.length >= 4) score += 25;
+  else return 0;
+  const supply = normalize(suplyTy);
+  const rowSupply = normalize(row.aisTpCdNm);
+  if (supply && rowSupply) score += supply.includes(rowSupply) || rowSupply.includes(supply) ? 30 : -30;
+  const district = normalize(row.sggCdNm);
+  if (district && normalize(area).includes(district.replace(/(시|군|구)$/, ''))) score += 20;
+  return score;
+}
 
+function findLhComplex(rows, { complexName, title, area, suplyTy }) {
   // MyHome and LH use different display names for a small number of complexes.
-  const isSeongnamIndustrialA3 = targets.some((target) =>
-    target.includes('성남산단3단지') || target.includes('성남재생산단a3'),
-  );
-  if (isSeongnamIndustrialA3) {
+  const targets = [complexName, title].map(normalize).filter(Boolean);
+  if (targets.some((target) => target.includes('성남산단3단지') || target.includes('성남재생산단a3'))) {
     const match = rows.find((row) => normalize(row.sbdLgoNm).includes('성남재생산단a3블록'));
     if (match) return match;
   }
-
-  return exactMatches[0];
+  const ranked = rows
+    .map((row) => ({ row, score: scoreLhComplex(row, { complexName, title, area, suplyTy }) }))
+    .filter((item) => item.score >= 40)
+    .sort((a, b) => b.score - a.score);
+  if (ranked.length === 0) return undefined;
+  if (ranked.length > 1 && ranked[0].score === ranked[1].score && ranked[0].score < 100) return undefined;
+  return ranked[0].row;
 }
 
 function getKnownSearchAliases(complexName) {
@@ -199,24 +213,24 @@ function getAreaSearchKeyword(area = '') {
 }
 
 /** maxAgeMs를 주면 그보다 오래된 캐시는 새로 받는다(주기 동기화용). */
-export async function fetchVacancyStatus({ complexName, title, area, brtcCode }, { maxAgeMs = cacheTtlMs } = {}) {
+export async function fetchVacancyStatus({ complexName, title, area, brtcCode, suplyTy }, { maxAgeMs = cacheTtlMs } = {}) {
   const targetName = String(complexName || '').trim();
   const regionCode = String(brtcCode || '').trim();
   if (!targetName || !regionCode) throw new Error('단지명과 지역 정보가 필요합니다.');
 
-  const cacheKey = `${regionCode}|${normalize(targetName)}|${normalize(title || '')}`;
+  const cacheKey = `${regionCode}|${normalize(targetName)}|${normalize(title || '')}|${normalize(suplyTy || '')}`;
   const cached = cache.get(cacheKey);
   if (cached && Date.now() - cached.fetchedAt < maxAgeMs) return cached.result;
 
   const knownComplex = complexCache.get(cacheKey);
   let lhComplex = knownComplex && knownComplex.expiresAt > Date.now() ? knownComplex.complex : undefined;
-  if (!lhComplex) lhComplex = await findComplexOnLh({ targetName, title, area, regionCode });
+  if (!lhComplex) lhComplex = await findComplexOnLh({ targetName, title, area, regionCode, suplyTy });
   if (!lhComplex) {
     return {
       status: 'no_match',
       complexName: targetName,
       rows: [],
-      message: 'LH 부동산맵에서 일치하는 단지를 찾지 못했어요.',
+      message: 'LH 부동산맵에서 같은 단지를 찾지 못했어요. 이름이 비슷한 단지가 여럿이면 잘못 보여주지 않으려고 비워 둬요.',
     };
   }
   complexCache.set(cacheKey, { complex: lhComplex, expiresAt: Date.now() + complexCacheTtlMs });
@@ -224,18 +238,18 @@ export async function fetchVacancyStatus({ complexName, title, area, brtcCode },
 }
 
 // 단지명·공고명으로는 동시에 찾고, 그래도 없을 때만 결과가 많은 시군구 이름으로 찾는다.
-async function findComplexOnLh({ targetName, title, area, regionCode }) {
+async function findComplexOnLh({ targetName, title, area, regionCode, suplyTy }) {
   const byName = [...new Set([...getKnownSearchAliases(targetName), targetName, title].map((value) => String(value || '').trim()).filter(Boolean))];
   const results = await Promise.all(byName.map((keyword) => searchLhComplexes(keyword, regionCode).catch((error) => error)));
   for (const rows of results) {
     if (Array.isArray(rows)) {
-      const match = findLhComplex(rows, { complexName: targetName, title });
+      const match = findLhComplex(rows, { complexName: targetName, title, area, suplyTy });
       if (match) return match;
     }
   }
   const areaKeyword = getAreaSearchKeyword(area);
   if (areaKeyword && !byName.includes(areaKeyword)) {
-    const match = findLhComplex(await searchLhComplexes(areaKeyword, regionCode), { complexName: targetName, title });
+    const match = findLhComplex(await searchLhComplexes(areaKeyword, regionCode), { complexName: targetName, title, area, suplyTy });
     if (match) return match;
   }
   // 이름 검색이 모두 실패했다면 '없음'이 아니라 오류로 알린다.

@@ -17,12 +17,14 @@ export async function fetchLhVacancyStatus(application: {
   title: string;
   area: string;
   brtcCode?: string;
+  suplyTy?: string;
 }): Promise<VacancyStatusResult> {
   const query = new URLSearchParams({
     complexName: application.complexName || application.title,
     title: application.title,
     area: application.area,
     brtcCode: application.brtcCode || '',
+    suplyTy: application.suplyTy || '',
   });
   const response = await fetch(`${syncServerUrl}/api/vacancy-status?${query.toString()}`);
   const body = await response.json() as VacancyStatusResult & { error?: string };

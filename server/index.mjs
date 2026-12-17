@@ -557,6 +557,7 @@ const server = http.createServer(async (request, response) => {
         title: url.searchParams.get('title') || '',
         area: url.searchParams.get('area') || '',
         brtcCode: url.searchParams.get('brtcCode') || '',
+        suplyTy: url.searchParams.get('suplyTy') || '',
       };
       if (!application.complexName || !application.brtcCode) {
         sendJson(response, 400, { error: '단지명과 지역 정보가 필요합니다.' });

@@ -632,7 +632,8 @@ export default function HomeScreen() {
             vacancyStatus: result.status,
             vacancyMessage: result.message,
             // 단지 정보는 같은 LH 팝업에서 읽어오므로 공가현황과 함께 갱신한다. 못 읽었으면 이전 정보를 둔다.
-            complexInfo: result.complexInfo ? { ...result.complexInfo, lhName: result.complexName } : item.complexInfo,
+            // 단지를 못 찾았으면 예전에 잘못 매칭된 단지 정보가 남지 않게 지운다.
+            complexInfo: result.status === 'no_match' ? undefined : result.complexInfo ? { ...result.complexInfo, lhName: result.complexName } : item.complexInfo,
           } : item),
         };
         void saveAppData(next);
@@ -1047,6 +1048,7 @@ export default function HomeScreen() {
                 {selected.publicWaitUpdatedAt && <Text style={styles.sheetUpdated}>마지막 확인 {new Date(selected.publicWaitUpdatedAt).toLocaleString('ko-KR', { month: 'numeric', day: 'numeric', hour: 'numeric', minute: '2-digit' })}</Text>}
               </> : statusSheet === 'vacancy' ? <>
                 <Text style={styles.sheetDescription}>{isVacancySyncing ? 'LH 부동산맵에서 공가 호수를 확인하고 있어요…' : selected.vacancyMessage || 'LH 부동산맵에 표시되는 월말 기준 공가 현황이에요.'}</Text>
+                {!isVacancySyncing && selected.vacancyStatus !== 'no_match' && selected.complexInfo?.lhName && <Text style={styles.sheetDescription}>LH 부동산맵의 ‘{selected.complexInfo.lhName}’ 기준이에요. 다른 단지라면 신청 수정에서 단지를 검색으로 다시 골라 주세요.</Text>}
                 <Pressable style={styles.sheetRefreshButton} onPress={() => void runVacancySync(selected)} disabled={isVacancySyncing}><Text style={styles.sheetRefreshText}>{isVacancySyncing ? '확인 중…' : '공가현황 지금 확인'}</Text></Pressable>
                 {selected.vacancyBreakdown?.length ? <View style={styles.sheetDataPanel}>
                   {selected.vacancyBreakdown.map((item) => <View key={item.label} style={styles.vacancyRow}>
