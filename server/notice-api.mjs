@@ -113,10 +113,10 @@ function rememberNotices(notices) {
 /** 신청 등록 검색용. 지역(regionKey)의 공고 중 단지명·공고명·시군구에 검색어가 들어간 것을 단지별로 돌려준다. */
 export function searchNotices(keyword, regionKey) {
   const normalizedKeyword = normalizeName(keyword);
-  if (!normalizedKeyword || !regionKey) return [];
+  if (!normalizedKeyword) return [];
   const results = [];
   for (const notice of archive.values()) {
-    if (!notice.regionKeys.includes(regionKey)) continue;
+    if (regionKey && !notice.regionKeys.includes(regionKey)) continue;
     const searchable = [notice.title, ...notice.complexes, ...notice.districts].map(normalizeName).join(' ');
     if (!searchable.includes(normalizedKeyword)) continue;
     const complexes = notice.complexes.length ? notice.complexes : [''];
@@ -127,6 +127,7 @@ export function searchNotices(keyword, regionKey) {
         source: 'notice',
         complexName: complexName || notice.title,
         area: [notice.region, notice.districts[0]].filter(Boolean).join(' '),
+        regionKey: notice.regionKeys[0],
         suplyTy: notice.supplyType || undefined,
         houseTy: notice.houseType || undefined,
         housingTypes: [],

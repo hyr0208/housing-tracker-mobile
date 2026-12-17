@@ -16,8 +16,9 @@ export type ComplexSearchResult = {
 
 const syncServerUrl = (process.env.EXPO_PUBLIC_SYNC_SERVER_URL || 'http://127.0.0.1:8787').replace(/\/$/, '');
 
-export async function searchComplexes(keyword: string, brtcCode: string, signal?: AbortSignal): Promise<ComplexSearchResult[]> {
-  const query = new URLSearchParams({ keyword, brtcCode });
+// brtcCode를 비우면 전국에서 찾는다.
+export async function searchComplexes(keyword: string, brtcCode: string | undefined, signal?: AbortSignal): Promise<ComplexSearchResult[]> {
+  const query = new URLSearchParams({ keyword, ...(brtcCode ? { brtcCode } : {}) });
   let response: Response;
   try {
     response = await fetch(`${syncServerUrl}/api/complex-search?${query.toString()}`, { signal });

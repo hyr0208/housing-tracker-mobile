@@ -204,6 +204,11 @@ export function currentBrtcCode(brtcCode) {
 
 // 모든 지역 목록을 미리 받아 둬서 단지 검색과 대기현황 탐색이 바로 뜨게 한다.
 // 아직 신선한 지역은 건너뛰고, 마이홈 API에 몰리지 않게 지역을 하나씩 받는다.
+/** 미리 받아 둔 지역 목록만 돌려준다(없으면 빈 목록). 전국 검색처럼 여러 지역을 한 번에 볼 때 마이홈을 새로 부르지 않으려고 쓴다. */
+export function cachedWaitingRows(brtcCode) {
+  return allRowsCache.get(brtcCode)?.rows ?? [];
+}
+
 export async function warmAllWaitingRows() {
   for (const brtcCode of BRTC_CODES) {
     const cached = allRowsCache.get(brtcCode);

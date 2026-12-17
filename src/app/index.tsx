@@ -707,8 +707,8 @@ export default function HomeScreen() {
   const searchOfficialComplexes = async () => {
     const keyword = draftSearchKeyword.trim();
     const brtcCode = getBrtcCode(draftArea);
-    if (!keyword || !brtcCode) {
-      showDialog('검색 정보가 필요해요', '지역을 먼저 입력하고 단지명이나 공고명으로 검색해주세요.\n예: 경기 성남시 / 성남산단', { tone: 'info' });
+    if (!keyword) {
+      showDialog('검색어가 필요해요', '단지명이나 공고명 일부만 입력해도 찾을 수 있어요.\n예: 성남산단, 위례35', { tone: 'info' });
       return;
     }
     const controller = new AbortController();
@@ -1076,15 +1076,15 @@ export default function HomeScreen() {
               <Pressable onPress={() => setIsAddOpen(false)}><Text style={styles.closeText}>×</Text></Pressable>
             </View>
             <ScrollView style={styles.formModalScroll} contentContainerStyle={[styles.formModalContent, { paddingBottom: 36 + sheetInset }]} keyboardShouldPersistTaps="handled" keyboardDismissMode="interactive" showsVerticalScrollIndicator={false}>
-            <Text style={styles.modalCopy}>지역과 공고·단지를 먼저 검색해 공식 정보를 선택한 뒤 공고명을 입력해주세요. 예비순번은 이력 보존을 위해 별도로 관리해요.</Text>
-            <Text style={styles.inputLabel}>지역</Text>
-            <TextInput value={draftArea} onChangeText={(value) => { setDraftArea(value); setSelectedComplex(undefined); }} placeholder="예: 경기 성남시" placeholderTextColor="#a9b4ae" style={styles.input} />
+            <Text style={styles.modalCopy}>단지명 일부로 검색해서 결과를 고르면 공식 단지명과 지역이 자동으로 채워져요. 직접 입력하면 대기현황이 연결되지 않을 수 있어요.</Text>
             <Text style={styles.inputLabel}>공고·단지 검색</Text>
             <View style={styles.searchRow}>
               <TextInput value={draftSearchKeyword} onChangeText={setDraftSearchKeyword} onSubmitEditing={() => void searchOfficialComplexes()} returnKeyType="search" placeholder="예: 성남산단 또는 마곡" placeholderTextColor="#a9b4ae" style={styles.searchInput} />
               {isSearching ? <Pressable style={[styles.searchButton, styles.searchCancelButton]} onPress={cancelSearch} accessibilityLabel="검색 취소"><Text style={[styles.searchButtonText, styles.searchCancelText]}>취소</Text></Pressable> : <Pressable style={styles.searchButton} onPress={() => void searchOfficialComplexes()}><Text style={styles.searchButtonText}>검색</Text></Pressable>}
             </View>
-            <Text style={styles.inputHint}>지역을 먼저 입력해야 정확한 공식 공고를 찾을 수 있어요.</Text>
+            <Text style={styles.inputHint}>단지명 일부만 입력해도 전국에서 찾아요. 결과를 고르면 지역과 공식 단지명이 자동으로 채워져요.</Text>
+            <Text style={styles.inputLabel}>지역 (선택)</Text>
+            <TextInput value={draftArea} onChangeText={(value) => { setDraftArea(value); setSelectedComplex(undefined); }} placeholder="결과가 너무 많을 때만 입력해요. 예: 경기 성남시" placeholderTextColor="#a9b4ae" style={styles.input} />
             {!!searchFeedback && <Text style={[styles.searchFeedback, isSearching && styles.searchFeedbackLoading, isSearchFailed && styles.searchFeedbackError]}>{searchFeedback}</Text>}
             {searchResults.length > 0 && <ScrollView style={styles.searchResults} nestedScrollEnabled keyboardShouldPersistTaps="handled">
               {searchResults.map((result) => <Pressable key={result.id} style={styles.searchResult} onPress={() => chooseOfficialComplex(result)}>

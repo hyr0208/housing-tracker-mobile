@@ -2,7 +2,7 @@ import fs from 'node:fs/promises';
 import http from 'node:http';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { fetchAllWaitingRows, findMatchingRows, housingTypeOf, normalizeName, searchComplexRows, useWaitingRowsCacheFile, warmAllWaitingRows } from './myhome-api.mjs';
+import { BRTC_CODES, cachedWaitingRows, fetchAllWaitingRows, findMatchingRows, housingTypeOf, normalizeName, searchComplexRows, useWaitingRowsCacheFile, warmAllWaitingRows } from './myhome-api.mjs';
 import { fetchVacancyStatus } from './lh-vacancy-api.mjs';
 import { createSessionToken, exchangeAuthorizationCode, revokeAppleToken, verifyAppleIdentityToken, verifySessionToken } from './apple-auth.mjs';
 import { verifyReviewAccount } from './review-auth.mjs';
@@ -47,6 +47,9 @@ const REGION_KEY_BY_BRTC_CODE = {
 };
 function regionKeyOfBrtcCode(brtcCode) {
   return REGION_KEY_BY_BRTC_CODE[brtcCode] ?? '';
+}
+function brtcCodeOfRegionKey(regionKey) {
+  return BRTC_CODES.find((code) => REGION_KEY_BY_BRTC_CODE[code] === regionKey) ?? '';
 }
 
 async function readState() {
@@ -534,19 +537,27 @@ const server = http.createServer(async (request, response) => {
     if (request.method === 'GET' && url.pathname === '/api/complex-search') {
       const keyword = url.searchParams.get('keyword')?.trim() || '';
       const brtcCode = url.searchParams.get('brtcCode') || '';
-      if (!keyword || !brtcCode) {
-        sendJson(response, 400, { error: '검색어와 지역 정보가 필요합니다.' });
+      if (!keyword) {
+        sendJson(response, 400, { error: '검색어가 필요합니다.' });
         return;
       }
-      // 지역 전체 목록(미리 받아 둔 캐시)에서 찾아서, 검색어마다 마이홈을 다시 부르지 않는다.
-      const rows = await fetchAllWaitingRows(brtcCode);
+      // 지역을 고르지 않으면 미리 받아 둔 전국 목록에서 찾아서, 지역 이름을 정확히 몰라도 단지명 일부로 찾을 수 있게 한다.
+      let waitingResults;
+      if (brtcCode) {
+        waitingResults = searchComplexRows(await fetchAllWaitingRows(brtcCode), { keyword, brtcCode });
+      } else {
+        waitingResults = BRTC_CODES.flatMap((code) => searchComplexRows(cachedWaitingRows(code), { keyword, brtcCode: code }));
+        const target = normalizeName(keyword);
+        // 이름이 검색어와 같거나 검색어로 시작하는 단지를 먼저 보여준다.
+        waitingResults.sort((a, b) => Number(!normalizeName(a.complexName).startsWith(target)) - Number(!normalizeName(b.complexName).startsWith(target)));
+        waitingResults = waitingResults.slice(0, 30);
+      }
       // 대기현황에 이미 있는 단지는 빼고, 아직 예비입주자 명부가 없는 모집공고(접수 중·발표 전)를 뒤에 붙인다.
-      const waitingResults = searchComplexRows(rows, { keyword, brtcCode });
       const listedNames = new Set(waitingResults.map((result) => normalizeName(result.complexName)));
       await fetchNotices().catch(() => undefined);
-      const noticeResults = searchNotices(keyword, regionKeyOfBrtcCode(brtcCode))
+      const noticeResults = searchNotices(keyword, brtcCode ? regionKeyOfBrtcCode(brtcCode) : '')
         .filter((result) => !listedNames.has(normalizeName(result.complexName)))
-        .map((result) => ({ ...result, brtcCode }));
+        .map((result) => ({ ...result, brtcCode: brtcCode || brtcCodeOfRegionKey(result.regionKey) }));
       sendJson(response, 200, { results: [...waitingResults, ...noticeResults] });
       return;
     }
