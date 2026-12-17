@@ -16,6 +16,23 @@ export type ComplexSearchResult = {
 
 const syncServerUrl = (process.env.EXPO_PUBLIC_SYNC_SERVER_URL || 'http://127.0.0.1:8787').replace(/\/$/, '');
 
+const normalize = (value = '') => value.toLowerCase().replace(/[^가-힣a-z0-9]/g, '');
+
+/**
+ * 직접 입력한 단지명을 마이홈 공식 단지로 맞춘다. 이름이 같거나 그 이름으로 시작하는 대기현황 단지가 하나뿐일 때만 고른다.
+ * 지역 코드가 없으면 대기현황·공가현황을 조회할 수 없어서, 저장할 때와 앱을 열 때 한 번씩 시도한다.
+ */
+export async function resolveComplex(complexName: string, suplyTy?: string): Promise<ComplexSearchResult | undefined> {
+  const target = normalize(complexName);
+  if (target.length < 2) return undefined;
+  const results = (await searchComplexes(complexName, undefined)).filter((result) => result.source !== 'notice' && result.brtcCode);
+  const sameSupply = (result: ComplexSearchResult) => !suplyTy || !result.suplyTy || normalize(result.suplyTy) === normalize(suplyTy);
+  const exact = results.filter((result) => normalize(result.complexName) === target && sameSupply(result));
+  if (exact.length >= 1 && new Set(exact.map((result) => result.complexName + result.area)).size === 1) return exact[0];
+  const prefix = results.filter((result) => normalize(result.complexName).startsWith(target) && sameSupply(result));
+  return new Set(prefix.map((result) => result.complexName + result.area)).size === 1 ? prefix[0] : undefined;
+}
+
 // brtcCode를 비우면 전국에서 찾는다.
 export async function searchComplexes(keyword: string, brtcCode: string | undefined, signal?: AbortSignal): Promise<ComplexSearchResult[]> {
   const query = new URLSearchParams({ keyword, ...(brtcCode ? { brtcCode } : {}) });

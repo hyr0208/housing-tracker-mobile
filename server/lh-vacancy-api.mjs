@@ -216,7 +216,7 @@ function getAreaSearchKeyword(area = '') {
 export async function fetchVacancyStatus({ complexName, title, area, brtcCode, suplyTy }, { maxAgeMs = cacheTtlMs } = {}) {
   const targetName = String(complexName || '').trim();
   const regionCode = String(brtcCode || '').trim();
-  if (!targetName || !regionCode) throw new Error('단지명과 지역 정보가 필요합니다.');
+  if (!targetName) throw new Error('단지명이 필요합니다.');
 
   const cacheKey = `${regionCode}|${normalize(targetName)}|${normalize(title || '')}|${normalize(suplyTy || '')}`;
   const cached = cache.get(cacheKey);

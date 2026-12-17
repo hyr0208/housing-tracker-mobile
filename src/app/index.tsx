@@ -47,7 +47,7 @@ import { estimateWait, formatWaitEstimate, shortWaitEstimate } from '@/services/
 import { checkStoreUpdate } from '@/services/app-update';
 import { syncWidgets } from '@/widgets/sync-widgets';
 import { buildWidgetSnapshot } from '@/widgets/widget-snapshot';
-import { searchComplexes, type ComplexSearchResult } from '@/services/complex-search';
+import { resolveComplex, searchComplexes, type ComplexSearchResult } from '@/services/complex-search';
 import { fetchLhVacancyStatus } from '@/services/lh-vacancy';
 import { prepareNotifications } from '@/services/notifications';
 import { loginWithKakao } from '@/services/kakao-auth';
@@ -359,6 +359,37 @@ export default function HomeScreen() {
     if (!isReady) return;
     void syncWidgets(JSON.parse(widgetSnapshotKey)).catch(() => undefined);
   }, [isReady, widgetSnapshotKey]);
+
+  // 단지명을 직접 입력해서 지역 코드가 없는 신청은 전국 검색으로 공식 단지를 찾아 지역·단지명을 채운다.
+  // 그래야 대기현황·공가현황을 조회할 수 있다. 같은 신청은 앱을 켤 때마다 한 번만 시도한다.
+  const triedResolveRef = useRef(new Set<string>());
+  const unresolvedKey = data.applications.filter((item) => !item.brtcCode && item.complexName).map((item) => item.id).join(',');
+  useEffect(() => {
+    if (!isReady || !unresolvedKey) return;
+    for (const application of data.applications) {
+      if (application.brtcCode || !application.complexName || triedResolveRef.current.has(application.id)) continue;
+      triedResolveRef.current.add(application.id);
+      void resolveComplex(application.complexName, application.suplyTy).then((match) => {
+        if (!match) return;
+        setData((current) => {
+          const next = {
+            ...current,
+            applications: current.applications.map((item) => item.id === application.id && !item.brtcCode ? {
+              ...item,
+              brtcCode: match.brtcCode,
+              complexName: match.complexName,
+              area: !item.area || item.area === '지역 미등록' ? match.area : item.area,
+              suplyTy: item.suplyTy || match.suplyTy,
+              houseTy: item.houseTy || match.houseTy,
+            } : item),
+          };
+          void saveAppData(next);
+          return next;
+        });
+      }).catch(() => undefined);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isReady, unresolvedKey]);
 
   // 마지막 순번 기록일이 바뀔 때만 '순번 확인' 알림을 다시 예약한다.
   const lastRankKey = data.applications.flatMap((application) => application.history.map((snapshot) => snapshot.recordedAt)).sort().pop() ?? '';
