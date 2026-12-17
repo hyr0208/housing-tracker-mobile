@@ -14,7 +14,7 @@ import {
 import { openAfterSheetCloses, SheetModal } from '@/components/sheet-modal';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { SymbolView } from 'expo-symbols';
-import { useRouter } from 'expo-router';
+import { useRouter, useScrollToTop } from 'expo-router';
 import {
   defaultAppData,
   loadAppData,
@@ -220,6 +220,9 @@ function CustomDialog({ dialog, onDismiss }: { dialog: DialogState; onDismiss: (
 }
 
 export default function HomeScreen() {
+  // 이미 보고 있는 탭을 다시 누르면 맨 위로 올린다.
+  const scrollRef = useRef<ScrollView>(null);
+  useScrollToTop(scrollRef);
   const insets = useSafeAreaInsets();
   const sheetInset = useSheetBottomInset();
   const router = useRouter();
@@ -955,7 +958,7 @@ export default function HomeScreen() {
   return (
     // Android에서 탭을 다시 누르면 맨 위로 올라가려면 ScrollView가 화면의 첫 자식 줄에 있어야 해서, 바깥 View 없이 SafeAreaView를 루트로 둔다.
     <TabScreen style={styles.screen} edges={['top']}>
-        <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: insets.bottom + 92 }}>
+        <ScrollView ref={scrollRef} showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: insets.bottom + 92 }}>
           <View style={styles.header}>
             <View style={styles.brandLine}>
               <View style={styles.logo}><View style={styles.logoDot} /></View>

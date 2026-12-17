@@ -1,13 +1,16 @@
-import { useCallback, useState } from 'react';
+import { useCallback, useRef, useState } from 'react';
 import { TabScreen } from '@/components/tab-screen';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SheetModal } from '@/components/sheet-modal';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { applicationTypeLabel, loadAppData, type HousingApplication } from '@/data/storage';
-import { useFocusEffect, useRouter } from 'expo-router';
+import { useFocusEffect, useRouter, useScrollToTop } from 'expo-router';
 import { useSheetBottomInset } from '@/hooks/use-sheet-bottom-inset';
 
 export default function ApplicationsScreen() {
+  // 이미 보고 있는 탭을 다시 누르면 맨 위로 올린다.
+  const scrollRef = useRef<ScrollView>(null);
+  useScrollToTop(scrollRef);
   const sheetInset = useSheetBottomInset();
   const [items, setItems] = useState<HousingApplication[]>([]);
   const [isLoggedIn, setIsLoggedIn] = useState(false);
@@ -53,7 +56,7 @@ export default function ApplicationsScreen() {
   return (
     // Android에서 탭을 다시 누르면 맨 위로 올라가려면 ScrollView가 화면의 첫 자식 줄에 있어야 해서, 바깥 View 없이 SafeAreaView를 루트로 둔다.
     <TabScreen style={styles.screen} edges={['top']}>
-        <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
+        <ScrollView ref={scrollRef} contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
           <Text style={styles.eyebrow}>MY APPLICATIONS</Text>
           <Text style={styles.title}>내 신청내역</Text>
           <Text style={styles.subtitle}>내가 기다리고 있는 주거 기회를 한 곳에서 관리해요.</Text>
