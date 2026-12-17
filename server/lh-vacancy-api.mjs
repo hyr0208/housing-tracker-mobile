@@ -99,6 +99,20 @@ function isInOrder(short, long) {
   return index === short.length;
 }
 
+// 이름의 핵심만 남긴다. 마이홈 '등촌 주공11단지' → '등촌11', LH '서울등촌11' → '서울등촌11'.
+// LH는 앞에 시 이름을 붙이는 경우가 많아서, 둘 중 하나가 다른 쪽 끝부분과 같으면 같은 단지로 본다.
+const NAME_NOISE = /(주공|휴먼시아|엘에이치|lh|천년나무|아파트|단지|마을|국민임대|영구임대|행복주택|공공임대|임대주택|임대|\(.*?\))/g;
+function coreName(value = '') {
+  // '백운2차' ↔ '백운 2단지'처럼 번호 뒤 '차'도 뗀다.
+  return normalize(String(value).replace(/\(.*?\)/g, '')).replace(NAME_NOISE, '').replace(/(\d+)차/g, '$1');
+}
+
+// 마이홈 '10년임대·50년임대'는 LH에서 '공공임대'로 나온다.
+function supplyGroup(value = '') {
+  const name = normalize(value);
+  return /년임대|공공임대|분납/.test(name) ? '공공임대' : name;
+}
+
 function scoreLhComplex(row, { complexName, title, area, suplyTy }) {
   const name = normalize(row.sbdLgoNm);
   const target = normalize(complexName);
@@ -108,9 +122,20 @@ function scoreLhComplex(row, { complexName, title, area, suplyTy }) {
   else if (target && Math.min(name.length, target.length) >= 4 && (name.includes(target) || target.includes(name))) score += 50 - Math.min(20, Math.abs(name.length - target.length) * 2);
   else if (normalize(title).includes(name) && name.length >= 4) score += 25;
   else if (isInOrder(name, target) && name.length >= 4) score += 42; // 마이홈 '청주가경 주공6단지' ↔ LH '청주가경6'
-  else return 0;
-  const supply = normalize(suplyTy);
-  const rowSupply = normalize(row.aisTpCdNm);
+  else {
+    const lhCore = coreName(row.sbdLgoNm);
+    const myCore = coreName(complexName);
+    const shorter = lhCore.length < myCore.length ? lhCore : myCore;
+    if (shorter.length >= 2 && (lhCore.endsWith(myCore) || myCore.endsWith(lhCore))) {
+      // 번호가 있으면 꽤 확실하고, 이름만 같으면(예: 송정) 시군구까지 맞아야 넘도록 낮게 준다.
+      score += /\d/.test(shorter) ? 45 : 25;
+    } else if (myCore.length >= 2 && !/\d/.test(myCore) && lhCore.includes(myCore)) {
+      // 마이홈엔 번호가 없고 LH엔 붙은 경우(괘법 ↔ 부산괘법 1단지). 끝부분이 같은 후보가 있으면 그쪽이 이기도록 조금 낮게 준다.
+      score += 22;
+    } else return 0;
+  }
+  const supply = supplyGroup(suplyTy);
+  const rowSupply = supplyGroup(row.aisTpCdNm);
   if (supply && rowSupply) score += supply.includes(rowSupply) || rowSupply.includes(supply) ? 30 : -30;
   const district = normalize(row.sggCdNm);
   if (district && normalize(area).includes(district.replace(/(시|군|구)$/, ''))) score += 20;
@@ -247,12 +272,13 @@ export async function fetchVacancyStatus({ complexName, title, area, brtcCode, s
 }
 
 // 단지명·공고명으로는 동시에 찾고, 그래도 없을 때만 결과가 많은 시군구 이름으로 찾는다.
-async function findComplexOnLh({ targetName, title, area, regionCode, suplyTy }) {
+export async function findComplexOnLh({ targetName, title, area, regionCode, suplyTy }) {
   // LH 검색은 글자가 그대로 들어가야 찾아서, 마이홈식 이름(청주가경6단지)으로는 LH 이름(청주가경6)이 안 나온다.
   // '단지·아파트' 같은 꼬리를 뗀 이름과 끝 번호까지 뗀 이름으로도 찾는다.
   const trimmed = String(targetName).replace(/\(.*?\)/g, '').replace(/\s+/g, '').replace(/(단지|아파트|apt)$/i, '').replace(/주공|휴먼시아|LH|엘에이치/gi, '');
   const withoutNumber = trimmed.replace(/\d+$/, '');
-  const byName = [...new Set([...getKnownSearchAliases(targetName), targetName, title, trimmed, withoutNumber.length >= 2 ? withoutNumber : ''].map((value) => String(value || '').trim()).filter(Boolean))];
+  const core = coreName(targetName);
+  const byName = [...new Set([...getKnownSearchAliases(targetName), targetName, title, trimmed, withoutNumber.length >= 2 ? withoutNumber : '', core.length >= 2 ? core : ''].map((value) => String(value || '').trim()).filter(Boolean))];
   const results = await Promise.all(byName.map((keyword) => searchLhComplexes(keyword, regionCode).catch((error) => error)));
   for (const rows of results) {
     if (Array.isArray(rows)) {
