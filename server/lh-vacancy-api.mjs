@@ -92,13 +92,22 @@ async function searchLhComplexes(keyword, brtcCode) {
 
 // 이름이 비슷한 단지가 여럿 나올 수 있어서(예: 위례31·위례35단지) 점수로 고른다.
 // 단지명이 같으면 가장 높고, 공급유형(국민임대 등)과 시군구가 맞으면 더한다. 애매하면 엉뚱한 단지를 보여주느니 '못 찾음'으로 둔다.
+// short의 글자가 long 안에 순서대로 다 들어 있는지.
+function isInOrder(short, long) {
+  let index = 0;
+  for (const char of long) if (char === short[index]) index += 1;
+  return index === short.length;
+}
+
 function scoreLhComplex(row, { complexName, title, area, suplyTy }) {
   const name = normalize(row.sbdLgoNm);
   const target = normalize(complexName);
   let score = 0;
   if (name === target) score += 100;
-  else if (target && (name.includes(target) || target.includes(name))) score += 50 - Math.min(20, Math.abs(name.length - target.length) * 2);
+  // '위례'처럼 너무 짧은 이름은 여러 단지에 걸리므로 포함 관계로는 고르지 않는다.
+  else if (target && Math.min(name.length, target.length) >= 4 && (name.includes(target) || target.includes(name))) score += 50 - Math.min(20, Math.abs(name.length - target.length) * 2);
   else if (normalize(title).includes(name) && name.length >= 4) score += 25;
+  else if (isInOrder(name, target) && name.length >= 4) score += 42; // 마이홈 '청주가경 주공6단지' ↔ LH '청주가경6'
   else return 0;
   const supply = normalize(suplyTy);
   const rowSupply = normalize(row.aisTpCdNm);
@@ -241,7 +250,7 @@ export async function fetchVacancyStatus({ complexName, title, area, brtcCode, s
 async function findComplexOnLh({ targetName, title, area, regionCode, suplyTy }) {
   // LH 검색은 글자가 그대로 들어가야 찾아서, 마이홈식 이름(청주가경6단지)으로는 LH 이름(청주가경6)이 안 나온다.
   // '단지·아파트' 같은 꼬리를 뗀 이름과 끝 번호까지 뗀 이름으로도 찾는다.
-  const trimmed = String(targetName).replace(/\(.*?\)/g, '').replace(/\s+/g, '').replace(/(단지|아파트|apt)$/i, '');
+  const trimmed = String(targetName).replace(/\(.*?\)/g, '').replace(/\s+/g, '').replace(/(단지|아파트|apt)$/i, '').replace(/주공|휴먼시아|LH|엘에이치/gi, '');
   const withoutNumber = trimmed.replace(/\d+$/, '');
   const byName = [...new Set([...getKnownSearchAliases(targetName), targetName, title, trimmed, withoutNumber.length >= 2 ? withoutNumber : ''].map((value) => String(value || '').trim()).filter(Boolean))];
   const results = await Promise.all(byName.map((keyword) => searchLhComplexes(keyword, regionCode).catch((error) => error)));

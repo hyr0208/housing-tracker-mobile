@@ -30,7 +30,14 @@ export async function resolveComplex(complexName: string, suplyTy?: string): Pro
   const exact = results.filter((result) => normalize(result.complexName) === target && sameSupply(result));
   if (exact.length >= 1 && new Set(exact.map((result) => result.complexName + result.area)).size === 1) return exact[0];
   const prefix = results.filter((result) => normalize(result.complexName).startsWith(target) && sameSupply(result));
-  return new Set(prefix.map((result) => result.complexName + result.area)).size === 1 ? prefix[0] : undefined;
+  if (new Set(prefix.map((result) => result.complexName + result.area)).size === 1) return prefix[0];
+  // '청주가경6단지'와 '청주가경 주공6단지'처럼 글자가 순서대로 다 들어 있는 단지가 하나뿐이면 그 단지로 본다.
+  const loose = results.filter((result) => {
+    let index = 0;
+    for (const char of normalize(result.complexName)) if (char === target[index]) index += 1;
+    return index === target.length && sameSupply(result);
+  });
+  return new Set(loose.map((result) => result.complexName + result.area)).size === 1 ? loose[0] : undefined;
 }
 
 // brtcCode를 비우면 전국에서 찾는다.

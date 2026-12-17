@@ -259,6 +259,15 @@ export function findMatchingRows(rows, { complexName, suplyTy, houseTy, housingT
   });
 }
 
+// 검색어 글자가 이름에 순서대로 다 들어 있는지. '청주가경6단지'로 '청주가경 주공6단지'를 찾을 수 있게 한다.
+// 너무 짧은 검색어는 엉뚱한 단지가 많이 걸려서 4글자 이상이고 첫 두 글자가 붙어 있을 때만 쓴다.
+function isLooseMatch(name, keyword) {
+  if (keyword.length < 4 || !name.includes(keyword.slice(0, 2))) return false;
+  let index = 0;
+  for (const char of name) if (char === keyword[index]) index += 1;
+  return index === keyword.length;
+}
+
 export function searchComplexRows(rows, { keyword, brtcCode }) {
   const normalizedKeyword = normalizeName(keyword);
   if (!normalizedKeyword) return [];
@@ -269,7 +278,7 @@ export function searchComplexRows(rows, { keyword, brtcCode }) {
       .map((value) => normalizeName(value))
       .filter(Boolean)
       .join(' ');
-    if (!searchable.includes(normalizedKeyword)) return;
+    if (!searchable.includes(normalizedKeyword) && !isLooseMatch(normalizeName(row.hsmpNm), normalizedKeyword)) return;
 
     const key = `${row.hsmpSn || row.hsmpNm || 'unknown'}|${row.suplyTyNm || ''}`;
     const existing = results.get(key) || {
