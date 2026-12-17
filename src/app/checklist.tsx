@@ -1,7 +1,7 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { TabScreen } from '@/components/tab-screen';
 import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
-import { useFocusEffect, useScrollToTop } from 'expo-router';
+import { useFocusEffect } from 'expo-router';
 import { AddTaskSheet } from '@/components/add-task-sheet';
 import { ChecklistSuggestSheet } from '@/components/checklist-suggest-sheet';
 import { openAfterSheetCloses } from '@/components/sheet-modal';
@@ -18,9 +18,6 @@ type DialogState = {
 };
 
 export default function ChecklistScreen() {
-  // 이미 보고 있는 탭을 다시 누르면 맨 위로 올린다.
-  const scrollRef = useRef<ScrollView>(null);
-  useScrollToTop(scrollRef);
   const [data, setData] = useState<AppData>(defaultAppData);
   const [filter, setFilter] = useState<Filter>('all');
   const [isAddOpen, setIsAddOpen] = useState(false);
@@ -103,7 +100,7 @@ export default function ChecklistScreen() {
   return (
     // Android에서 탭을 다시 누르면 맨 위로 올라가려면 ScrollView가 화면의 첫 자식 줄에 있어야 해서, 바깥 View 없이 SafeAreaView를 루트로 둔다.
     <TabScreen style={styles.screen} edges={['top']}>
-        <ScrollView ref={scrollRef} contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
+        <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
           <Text style={styles.eyebrow}>MOVE-IN CHECKLIST</Text>
           <Text style={styles.title}>입주 준비 체크리스트</Text>
           <Text style={styles.subtitle}>내 신청 일정에 맞춰 하나씩 준비해보세요.</Text>
