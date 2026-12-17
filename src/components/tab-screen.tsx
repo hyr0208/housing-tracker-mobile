@@ -1,20 +1,8 @@
-import { useFocusEffect } from 'expo-router';
-import { useCallback, useRef, type ComponentProps } from 'react';
-import { Animated, Easing } from 'react-native';
+import { type ComponentProps } from 'react';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-const AnimatedSafeAreaView = Animated.createAnimatedComponent(SafeAreaView);
-
-// 탭 화면의 루트. 네이티브 탭은 화면이 바로 바뀌어서 딱딱해 보이므로, 탭에 들어올 때마다 살짝 떠오르며 나타나게 한다.
-// Android에서 탭을 다시 누르면 맨 위로 올라가려면 ScrollView가 첫 자식이어야 해서, 감싸는 View를 더하지 않고 SafeAreaView 자체를 움직인다.
-export function TabScreen({ style, ...props }: ComponentProps<typeof SafeAreaView>) {
-  const progress = useRef(new Animated.Value(1)).current;
-
-  useFocusEffect(useCallback(() => {
-    progress.setValue(0);
-    Animated.timing(progress, { toValue: 1, duration: 240, easing: Easing.out(Easing.cubic), useNativeDriver: true }).start();
-  }, [progress]));
-
-  const translateY = progress.interpolate({ inputRange: [0, 1], outputRange: [10, 0] });
-  return <AnimatedSafeAreaView {...props} style={[style, { opacity: progress, transform: [{ translateY }] }]} />;
+// 탭 화면의 루트. 들어올 때 떠오르는 효과를 넣어 봤지만, 탭 전환 순간 화면을 그리는 일과 겹쳐 오히려 버벅여 보여서 뺐다.
+// 네이티브 탭의 즉시 전환이 가장 매끄럽다.
+export function TabScreen(props: ComponentProps<typeof SafeAreaView>) {
+  return <SafeAreaView {...props} />;
 }
