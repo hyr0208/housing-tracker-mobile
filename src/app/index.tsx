@@ -194,8 +194,11 @@ function formatHousingType(label?: string) {
   return label.endsWith('형') ? label : `${label}형`;
 }
 
+// '충청북도 흥덕구'처럼 마이홈의 정식 시도 이름도 '충북'처럼 짧은 이름도 받는다.
 function getBrtcCode(area = '') {
-  const value = area.trim();
+  const value = area.trim()
+    .replace(/^충청북도/, '충북').replace(/^충청남도/, '충남').replace(/^전라북도|^전북특별자치도/, '전북').replace(/^전라남도/, '전남')
+    .replace(/^경상북도/, '경북').replace(/^경상남도/, '경남');
   return value.startsWith('서울') ? '11' : value.startsWith('부산') ? '26' : value.startsWith('대구') ? '27' : value.startsWith('인천') ? '28' : value.startsWith('광주') ? '29' : value.startsWith('대전') ? '30' : value.startsWith('울산') ? '31' : value.startsWith('세종') ? '36' : value.startsWith('경기') ? '41' : value.startsWith('강원') ? '51' : value.startsWith('충북') ? '43' : value.startsWith('충남') ? '44' : value.startsWith('전북') ? '52' : value.startsWith('전남') ? '46' : value.startsWith('경북') ? '47' : value.startsWith('경남') ? '48' : value.startsWith('제주') ? '50' : undefined;
 }
 
@@ -819,8 +822,9 @@ export default function HomeScreen() {
     const complexName = selectedComplex?.complexName || draftComplexName.trim() || title;
     const area = selectedComplex?.area || draftArea.trim() || '지역 미등록';
     const housingType = draftHousingType.trim() || undefined;
-    const brtcCode = selectedComplex?.brtcCode || getBrtcCode(area);
     const existingApplication = editingApplicationId ? applications.find((item) => item.id === editingApplicationId) : undefined;
+    // 수정할 때 단지를 다시 고르지 않으면 지역 이름으로 코드를 구하고, 그래도 없으면 원래 코드를 둔다.
+    const brtcCode = selectedComplex?.brtcCode || getBrtcCode(area) || existingApplication?.brtcCode;
     const suplyTy = draftSuplyTy.trim() || selectedComplex?.suplyTy || existingApplication?.suplyTy;
     const houseTy = selectedComplex?.houseTy || existingApplication?.houseTy;
     const selectedType = applicationTypeLabel({ suplyTy, housingType });

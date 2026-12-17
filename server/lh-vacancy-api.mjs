@@ -239,7 +239,11 @@ export async function fetchVacancyStatus({ complexName, title, area, brtcCode, s
 
 // 단지명·공고명으로는 동시에 찾고, 그래도 없을 때만 결과가 많은 시군구 이름으로 찾는다.
 async function findComplexOnLh({ targetName, title, area, regionCode, suplyTy }) {
-  const byName = [...new Set([...getKnownSearchAliases(targetName), targetName, title].map((value) => String(value || '').trim()).filter(Boolean))];
+  // LH 검색은 글자가 그대로 들어가야 찾아서, 마이홈식 이름(청주가경6단지)으로는 LH 이름(청주가경6)이 안 나온다.
+  // '단지·아파트' 같은 꼬리를 뗀 이름과 끝 번호까지 뗀 이름으로도 찾는다.
+  const trimmed = String(targetName).replace(/\(.*?\)/g, '').replace(/\s+/g, '').replace(/(단지|아파트|apt)$/i, '');
+  const withoutNumber = trimmed.replace(/\d+$/, '');
+  const byName = [...new Set([...getKnownSearchAliases(targetName), targetName, title, trimmed, withoutNumber.length >= 2 ? withoutNumber : ''].map((value) => String(value || '').trim()).filter(Boolean))];
   const results = await Promise.all(byName.map((keyword) => searchLhComplexes(keyword, regionCode).catch((error) => error)));
   for (const rows of results) {
     if (Array.isArray(rows)) {

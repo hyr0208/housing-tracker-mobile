@@ -6,7 +6,7 @@ import { BRTC_CODES, cachedWaitingRows, fetchAllWaitingRows, findMatchingRows, h
 import { fetchVacancyStatus } from './lh-vacancy-api.mjs';
 import { createSessionToken, exchangeAuthorizationCode, revokeAppleToken, verifyAppleIdentityToken, verifySessionToken } from './apple-auth.mjs';
 import { verifyReviewAccount } from './review-auth.mjs';
-import { fetchNotices, matchesNoticeAlert, searchNotices, useNoticeArchiveFile } from './notice-api.mjs';
+import { fetchNotices, matchesNoticeAlert, regionKeysOf, searchNotices, useNoticeArchiveFile } from './notice-api.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const stateDir = path.join(__dirname, 'data');
@@ -583,6 +583,8 @@ const server = http.createServer(async (request, response) => {
         brtcCode: url.searchParams.get('brtcCode') || '',
         suplyTy: url.searchParams.get('suplyTy') || '',
       };
+      // 예전 버전에서 지역 코드 없이 저장된 신청도 지역 이름(예: 충청북도 흥덕구)으로 코드를 구해 조회한다.
+      if (!application.brtcCode) application.brtcCode = brtcCodeOfRegionKey(regionKeysOf(application.area)[0]);
       if (!application.complexName || !application.brtcCode) {
         sendJson(response, 400, { error: '단지명과 지역 정보가 필요합니다.' });
         return;
