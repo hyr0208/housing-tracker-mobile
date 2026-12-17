@@ -335,6 +335,19 @@ const server = http.createServer(async (request, response) => {
       return;
     }
 
+    // 검색엔진이 소개 페이지를 찾을 수 있게 한다. API 주소(housing-api)는 색인하지 않고 myturn 주소만 알린다.
+    if (request.method === 'GET' && url.pathname === '/robots.txt') {
+      const isLanding = (request.headers.host || '').startsWith('myturn.');
+      response.writeHead(200, { 'Content-Type': 'text/plain; charset=utf-8' });
+      response.end(isLanding ? 'User-agent: *\nAllow: /\nDisallow: /api/\nSitemap: https://myturn.yyyerin.co.kr/sitemap.xml\n' : 'User-agent: *\nDisallow: /\n');
+      return;
+    }
+    if (request.method === 'GET' && url.pathname === '/sitemap.xml') {
+      response.writeHead(200, { 'Content-Type': 'application/xml; charset=utf-8' });
+      response.end('<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n  <url><loc>https://myturn.yyyerin.co.kr/</loc><changefreq>weekly</changefreq><priority>1.0</priority></url>\n  <url><loc>https://myturn.yyyerin.co.kr/privacy</loc><changefreq>yearly</changefreq><priority>0.3</priority></url>\n</urlset>\n');
+      return;
+    }
+
     // 카페 글 등에 하나만 걸어 두면 아이폰은 앱스토어, 안드로이드는 플레이스토어, 그 밖에는 소개 페이지로 보낸다.
     if (request.method === 'GET' && url.pathname.replace(/\/$/, '') === '/download') {
       const userAgent = request.headers['user-agent'] || '';
