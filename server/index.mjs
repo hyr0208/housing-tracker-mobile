@@ -36,7 +36,7 @@ useWaitingRowsCacheFile(path.join(stateDir, 'waiting-rows-cache.json'));
 useNoticeArchiveFile(path.join(stateDir, 'notice-archive.json'));
 
 const LATEST_APP_VERSIONS = {
-  ios: { version: '1.0.1', url: 'https://apps.apple.com/kr/app/id6824419011', notes: '시작 화면이 새로 바뀌었어요.' },
+  ios: { version: '1.0.2', url: 'https://apps.apple.com/kr/app/id6824419011', notes: '홈 화면·잠금 화면 위젯이 생겼어요.' },
   android: { version: '1.0.2', url: 'https://play.google.com/store/apps/details?id=kr.co.uulab.housingtracker', notes: '홈 화면 위젯이 생겼어요.' },
 };
 
