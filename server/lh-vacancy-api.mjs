@@ -33,7 +33,8 @@ async function lhPost(path, body) {
     return await lhPostOnce(path, body, 12000);
   } catch (error) {
     if (!/시간이 초과/.test(error?.message ?? '')) throw error;
-    return lhPostOnce(path, body, 15000);
+    // LH가 몰릴 때는 응답이 20초 넘게 걸리기도 해서 두 번째는 넉넉히 기다린다.
+    return lhPostOnce(path, body, 35000);
   }
 }
 
@@ -104,7 +105,8 @@ function isInOrder(short, long) {
 const NAME_NOISE = /(주공|휴먼시아|엘에이치|lh|천년나무|아파트|단지|마을|국민임대|영구임대|행복주택|공공임대|임대주택|임대|\(.*?\))/g;
 function coreName(value = '') {
   // '백운2차' ↔ '백운 2단지'처럼 번호 뒤 '차'도 뗀다.
-  return normalize(String(value).replace(/\(.*?\)/g, '')).replace(NAME_NOISE, '').replace(/(\d+)차/g, '$1');
+  // LH '평택소사벌 A-2블록' ↔ 마이홈 '소사벌휴먼시아2단지'처럼 블록 번호를 단지 번호로 본다.
+  return normalize(String(value).replace(/\(.*?\)/g, '')).replace(NAME_NOISE, '').replace(/(\d+)차/g, '$1').replace(/[a-z]?(\d+)(블록|bl)/g, '$1');
 }
 
 // 마이홈 '10년임대·50년임대'는 LH에서 '공공임대'로 나온다.
@@ -246,8 +248,29 @@ function getAreaSearchKeyword(area = '') {
   return cityOrDistrict?.replace(/(?:특별자치시|특별시|광역시|자치시|시|군|구)$/, '');
 }
 
+/** 사용자가 공가현황 단지를 직접 고를 때 쓰는 LH 단지 검색. */
+export async function searchLhComplexList(keyword, brtcCode = '') {
+  const rows = await searchLhComplexes(keyword, brtcCode);
+  return rows.slice(0, 30).map((row) => ({
+    id: `${row.sbdLgoNo}|${row.splTpCd}|${row.sn}`,
+    name: row.sbdLgoNm,
+    supplyType: row.aisTpCdNm,
+    district: [row.cnpCdNm, row.sggCdNm].filter(Boolean).join(' '),
+  }));
+}
+
 /** maxAgeMs를 주면 그보다 오래된 캐시는 새로 받는다(주기 동기화용). */
-export async function fetchVacancyStatus({ complexName, title, area, brtcCode, suplyTy }, { maxAgeMs = cacheTtlMs } = {}) {
+export async function fetchVacancyStatus({ complexName, title, area, brtcCode, suplyTy, lhComplexId, lhName }, { maxAgeMs = cacheTtlMs } = {}) {
+  // 사용자가 직접 고른 LH 단지가 있으면 이름으로 찾지 않고 그 단지를 바로 연다.
+  if (lhComplexId) {
+    const [sbdLgoNo, splTpCd, sn] = String(lhComplexId).split('|');
+    if (sbdLgoNo && splTpCd && sn) {
+      const key = `id|${lhComplexId}`;
+      const hit = cache.get(key);
+      if (hit && Date.now() - hit.fetchedAt < maxAgeMs) return hit.result;
+      return fetchComplexPopup({ sbdLgoNo, splTpCd, sn, sbdLgoNm: lhName || complexName }, lhName || complexName, key);
+    }
+  }
   const targetName = String(complexName || '').trim();
   const regionCode = String(brtcCode || '').trim();
   if (!targetName) throw new Error('단지명이 필요합니다.');

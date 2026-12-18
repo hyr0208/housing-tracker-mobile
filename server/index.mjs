@@ -3,7 +3,7 @@ import http from 'node:http';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { BRTC_CODES, cachedWaitingRows, fetchAllWaitingRows, findMatchingRows, housingTypeOf, normalizeName, searchComplexRows, useWaitingRowsCacheFile, warmAllWaitingRows } from './myhome-api.mjs';
-import { fetchVacancyStatus } from './lh-vacancy-api.mjs';
+import { fetchVacancyStatus, searchLhComplexList } from './lh-vacancy-api.mjs';
 import { createSessionToken, exchangeAuthorizationCode, revokeAppleToken, verifyAppleIdentityToken, verifySessionToken } from './apple-auth.mjs';
 import { verifyReviewAccount } from './review-auth.mjs';
 import { fetchNotices, matchesNoticeAlert, regionKeysOf, searchNotices, useNoticeArchiveFile } from './notice-api.mjs';
@@ -547,6 +547,17 @@ const server = http.createServer(async (request, response) => {
       return;
     }
 
+    // 공가현황 단지를 사용자가 직접 고를 수 있게 LH 부동산맵 단지를 검색한다.
+    if (request.method === 'GET' && url.pathname === '/api/lh-complex-search') {
+      const keyword = url.searchParams.get('keyword')?.trim() || '';
+      if (!keyword) {
+        sendJson(response, 400, { error: '검색어가 필요합니다.' });
+        return;
+      }
+      sendJson(response, 200, { results: await searchLhComplexList(keyword, url.searchParams.get('brtcCode') || '') });
+      return;
+    }
+
     if (request.method === 'GET' && url.pathname === '/api/complex-search') {
       const keyword = url.searchParams.get('keyword')?.trim() || '';
       const brtcCode = url.searchParams.get('brtcCode') || '';
@@ -582,6 +593,8 @@ const server = http.createServer(async (request, response) => {
         area: url.searchParams.get('area') || '',
         brtcCode: url.searchParams.get('brtcCode') || '',
         suplyTy: url.searchParams.get('suplyTy') || '',
+        lhComplexId: url.searchParams.get('lhComplexId') || '',
+        lhName: url.searchParams.get('lhName') || '',
       };
       // 예전 버전에서 지역 코드 없이 저장된 신청도 지역 이름(예: 충청북도 흥덕구)으로 코드를 구해 조회한다.
       if (!application.brtcCode) application.brtcCode = brtcCodeOfRegionKey(regionKeysOf(application.area)[0]);

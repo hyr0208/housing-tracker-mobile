@@ -66,6 +66,8 @@ export type HousingApplication = {
   vacancyUpdatedAt?: string;
   vacancyStatus?: 'synced' | 'no_data' | 'no_match' | 'error';
   vacancyMessage?: string;
+  /** 이름으로 못 찾거나 다른 단지가 잡힐 때 사용자가 공가현황용으로 직접 고른 LH 부동산맵 단지. */
+  lhComplex?: { id: string; name: string };
   complexInfo?: ComplexInfo;
   syncStatus?: 'synced' | 'no_match' | 'error';
   syncMessage?: string;

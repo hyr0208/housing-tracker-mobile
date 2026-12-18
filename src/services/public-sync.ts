@@ -43,6 +43,8 @@ function toServerApplication(application: HousingApplication, pushToken?: string
     suplyTy: application.suplyTy,
     houseTy: application.houseTy,
     housingType: application.housingType,
+    lhComplexId: application.lhComplex?.id,
+    lhName: application.lhComplex?.name,
     ...(pushToken ? { pushToken } : {}),
   };
 }

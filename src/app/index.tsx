@@ -45,6 +45,7 @@ import { RankHistorySheet } from '@/components/rank-history-sheet';
 import { ComplexInfoPanel } from '@/components/complex-info';
 import { syncPublicWait } from '@/services/public-sync';
 import { estimateWait, formatWaitEstimate, shortWaitEstimate } from '@/services/wait-estimate';
+import { LhComplexPicker } from '@/components/lh-complex-picker';
 import { checkStoreUpdate } from '@/services/app-update';
 import { syncWidgets } from '@/widgets/sync-widgets';
 import { buildWidgetSnapshot } from '@/widgets/widget-snapshot';
@@ -653,6 +654,18 @@ export default function HomeScreen() {
     });
   };
 
+  // 공가현황용 LH 단지를 직접 고르거나(자동 매칭이 틀릴 때) 다시 자동으로 찾게 되돌린다.
+  const chooseLhComplex = (lhComplex: HousingApplication['lhComplex']) => {
+    if (!selected) return;
+    const updated = { ...selected, lhComplex };
+    setData((current) => {
+      const next = { ...current, applications: current.applications.map((item) => item.id === selected.id ? { ...item, lhComplex } : item) };
+      void saveAppData(next);
+      return next;
+    });
+    void runVacancySync(updated);
+  };
+
   const runVacancySync = async (application: HousingApplication) => {
     setIsVacancySyncing(true);
     try {
@@ -1084,8 +1097,9 @@ export default function HomeScreen() {
                 {selected.publicWaitUpdatedAt && <Text style={styles.sheetUpdated}>마지막 확인 {new Date(selected.publicWaitUpdatedAt).toLocaleString('ko-KR', { month: 'numeric', day: 'numeric', hour: 'numeric', minute: '2-digit' })}</Text>}
               </> : statusSheet === 'vacancy' ? <>
                 <Text style={styles.sheetDescription}>{isVacancySyncing ? 'LH 부동산맵에서 공가 호수를 확인하고 있어요…' : selected.vacancyMessage || 'LH 부동산맵에 표시되는 월말 기준 공가 현황이에요.'}</Text>
-                {!isVacancySyncing && selected.vacancyStatus !== 'no_match' && selected.complexInfo?.lhName && <Text style={styles.sheetDescription}>LH 부동산맵의 ‘{selected.complexInfo.lhName}’ 기준이에요. 다른 단지라면 신청 수정에서 단지를 검색으로 다시 골라 주세요.</Text>}
+                {!isVacancySyncing && selected.vacancyStatus !== 'no_match' && selected.complexInfo?.lhName && <Text style={styles.sheetDescription}>LH 부동산맵의 ‘{selected.complexInfo.lhName}’ 기준이에요{selected.lhComplex ? '(직접 고른 단지)' : ''}. 다른 단지라면 아래에서 직접 골라 주세요.</Text>}
                 <Pressable style={styles.sheetRefreshButton} onPress={() => void runVacancySync(selected)} disabled={isVacancySyncing}><Text style={styles.sheetRefreshText}>{isVacancySyncing ? '확인 중…' : '공가현황 지금 확인'}</Text></Pressable>
+                <LhComplexPicker key={selected.id} initialKeyword={(selected.complexName || selected.title).replace(/휴먼시아|주공|아파트|\s+/g, '').replace(/\d+단지$/, '')} brtcCode={selected.brtcCode} picked={selected.lhComplex} onPick={(option) => chooseLhComplex({ id: option.id, name: option.name })} onReset={() => chooseLhComplex(undefined)} />
                 {selected.vacancyBreakdown?.length ? <View style={styles.sheetDataPanel}>
                   {selected.vacancyBreakdown.map((item) => <View key={item.label} style={styles.vacancyRow}>
                     <Text style={styles.vacancyType}>{item.label}</Text>
