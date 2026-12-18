@@ -44,3 +44,20 @@ export async function searchLhComplexOptions(keyword: string, brtcCode?: string)
   if (!response.ok) throw new Error(body.error || 'LH 단지를 찾지 못했어요. 잠시 후 다시 시도해 주세요.');
   return body.results ?? [];
 }
+
+export type LhImage = { url: string; label: string };
+
+/** 주택형 평면도(와 투시도) 이미지 목록. */
+export async function fetchFloorPlans(planKey: string): Promise<LhImage[]> {
+  const response = await fetch(`${syncServerUrl}/api/lh-floor-plans?${new URLSearchParams({ planKey }).toString()}`);
+  const body = await response.json().catch(() => ({})) as { plans?: LhImage[]; error?: string };
+  if (!response.ok) throw new Error(body.error || '평면도를 불러오지 못했어요.');
+  return body.plans ?? [];
+}
+
+/** 단지 이미지 번호로 실제 이미지 주소를 받는다. */
+export async function fetchLhFileUrl(sn: string): Promise<string | undefined> {
+  const response = await fetch(`${syncServerUrl}/api/lh-file?sn=${encodeURIComponent(sn)}`);
+  const body = await response.json().catch(() => ({})) as { url?: string | null };
+  return response.ok && body.url ? body.url : undefined;
+}

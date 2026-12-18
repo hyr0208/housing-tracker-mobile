@@ -31,7 +31,9 @@ export type ComplexInfo = {
   heating?: string;
   phone?: string;
   address?: string;
-  types: { type: string; area?: number; households?: number; latestNotice?: string; latestSupply?: number }[];
+  types: { type: string; area?: number; households?: number; latestNotice?: string; latestSupply?: number; planKey?: string }[];
+  /** 단지조감도·배치도 등. sn으로 실제 이미지 주소를 받아 온다. */
+  images?: { sn: string; label: string }[];
   notices: { title: string; announcedAt: string; closedAt: string; status: string; url?: string }[];
 };
 

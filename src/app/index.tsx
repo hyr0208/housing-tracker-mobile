@@ -1108,7 +1108,7 @@ export default function HomeScreen() {
                 </View> : <Text style={styles.sheetEmpty}>{selected.vacancyMessage || '아직 조회된 공가 현황이 없어요. 다시 확인해 주세요.'}</Text>}
                 <Text style={styles.sheetFootnote}>공가 수는 매월 말 기준이에요. 진행 중인 모집과 하자보수 물량 등이 반영되지 않아 실제 공급 가능 호수와 다를 수 있어요.</Text>
                 {selected.vacancyUpdatedAt && <Text style={styles.sheetUpdated}>마지막 확인 {new Date(selected.vacancyUpdatedAt).toLocaleString('ko-KR', { month: 'numeric', day: 'numeric', hour: 'numeric', minute: '2-digit' })}</Text>}
-              </> : <ComplexInfoPanel info={selected.complexInfo} isLoading={isVacancySyncing} onLoad={() => void runVacancySync(selected)} />}
+              </> : <ComplexInfoPanel info={selected.complexInfo} housingType={selected.housingType} isLoading={isVacancySyncing} onLoad={() => void runVacancySync(selected)} />}
             </ScrollView>
           </View>
           {dialog && <View style={styles.dialogLayer}><CustomDialog dialog={dialog} onDismiss={() => setDialog(null)} /></View>}

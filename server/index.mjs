@@ -3,7 +3,7 @@ import http from 'node:http';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { BRTC_CODES, cachedWaitingRows, fetchAllWaitingRows, findMatchingRows, housingTypeOf, normalizeName, searchComplexRows, useWaitingRowsCacheFile, warmAllWaitingRows } from './myhome-api.mjs';
-import { fetchVacancyStatus, searchLhComplexList } from './lh-vacancy-api.mjs';
+import { fetchFloorPlans, fetchVacancyStatus, lhFileUrl, searchLhComplexList } from './lh-vacancy-api.mjs';
 import { createSessionToken, exchangeAuthorizationCode, revokeAppleToken, verifyAppleIdentityToken, verifySessionToken } from './apple-auth.mjs';
 import { verifyReviewAccount } from './review-auth.mjs';
 import { fetchNotices, matchesNoticeAlert, regionKeysOf, searchNotices, useNoticeArchiveFile } from './notice-api.mjs';
@@ -544,6 +544,26 @@ const server = http.createServer(async (request, response) => {
       }
       const list = [...complexes.values()].sort((a, b) => a.totalWait - b.totalWait || a.complexName.localeCompare(b.complexName, 'ko'));
       sendJson(response, 200, { complexes: list });
+      return;
+    }
+
+    // 단지 정보의 단지 이미지·주택형 평면도. 이미지가 커서 목록과 따로, 누를 때 받아 온다.
+    if (request.method === 'GET' && url.pathname === '/api/lh-floor-plans') {
+      const planKey = url.searchParams.get('planKey') || '';
+      if (planKey.split('|').length < 4) {
+        sendJson(response, 400, { error: '평면도 정보가 없습니다.' });
+        return;
+      }
+      sendJson(response, 200, { plans: await fetchFloorPlans(planKey) });
+      return;
+    }
+    if (request.method === 'GET' && url.pathname === '/api/lh-file') {
+      const sn = url.searchParams.get('sn') || '';
+      if (!/^\d+$/.test(sn)) {
+        sendJson(response, 400, { error: '파일 번호가 필요합니다.' });
+        return;
+      }
+      sendJson(response, 200, { url: await lhFileUrl(sn) ?? null });
       return;
     }
 

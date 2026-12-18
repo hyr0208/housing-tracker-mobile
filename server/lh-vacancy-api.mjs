@@ -205,16 +205,22 @@ function parseComplexInfo(html) {
     const cells = [...row.matchAll(/<th[^>]*>([\s\S]*?)<\/th>\s*<td[^>]*>([\s\S]*?)<\/td>/gi)];
     for (const [, label, value] of cells) info[textOnly(label).replace(/\(.*\)/, '').trim()] = textOnly(value);
   }
+  const planKeys = parsePlanKeys(html);
   const types = tableRows(sectionHtml(html, 'rthoDiv02'))
-    .map(cellTexts)
-    .filter((cells) => cells.length >= 4)
-    .map(([type, area, households, latestNotice, latestSupply]) => ({
+    .map((row) => ({ cells: cellTexts(row), untPytpAdmNo: row.match(/tab2Detail\('(\w+)'\)/)?.[1] }))
+    .filter(({ cells }) => cells.length >= 4)
+    .map(({ cells: [type, area, households, latestNotice, latestSupply], untPytpAdmNo }) => ({
       type,
       area: Number(area) || undefined,
       households: Number(households.replace(/,/g, '')) || undefined,
       latestNotice: latestNotice || undefined,
       latestSupply: Number(String(latestSupply || '').replace(/,/g, '')) || undefined,
+      // 평면도는 누를 때 따로 받아 온다(이미지가 커서). 그때 쓸 LH 조회 값.
+      planKey: untPytpAdmNo ? planKeys.get(untPytpAdmNo) : undefined,
     }));
+  // 단지조감도·배치도 같은 단지 이미지. 실제 주소는 누를 때 getFilePath로 받아 온다.
+  const images = [...html.matchAll(/imgInfo\(this, '(\d+)', `([^`]*)` , '([^']*)'/g)]
+    .map(([, sn, desc, label]) => ({ sn, label: label || desc || '단지 이미지' }));
   const notices = tableRows(sectionHtml(html, 'rthoDiv03'))
     .map((row) => {
       const cells = cellTexts(row);
@@ -240,7 +246,48 @@ function parseComplexInfo(html) {
     address: info['소재지'] || undefined,
     types,
     notices,
+    images,
   };
+}
+
+// 주택형 상세(평면도) 조회에 필요한 값을 화면 스크립트에서 읽는다. untPytpAdmNo → 'ltstAdmNo|ltrUntNo|sbdLgoNo|untPytpAdmNo|dngHsAdmNo'
+function parsePlanKeys(html) {
+  const flat = html.replace(/\s+/g, ' ');
+  const keys = new Map();
+  for (const m of flat.matchAll(/var ltstAdmNo = "(\w*)"; var ltrUntNo = "(\w*)"; var sbdLgoNo = "(\w*)"; var ltstAdmNo = "\w*"; var untPytpAdmNo = "(\w*)"; var dngHsAdmNo = "(\w*)";/g)) {
+    keys.set(m[4], [m[1], m[2], m[3], m[4], m[5]].join('|'));
+  }
+  return keys;
+}
+
+const fileUrlCache = new Map();
+
+/** LH 첨부파일 번호로 이미지 주소를 얻는다. 주소는 바뀌지 않아서 오래 기억한다. */
+export async function lhFileUrl(sn) {
+  if (fileUrlCache.has(sn)) return fileUrlCache.get(sn);
+  const response = await lhPost('getFilePath.do', { cmnAhflSn: sn });
+  const file = await response.json();
+  const url = file?.cmnAhflPth && file?.cmnPhyAhflNm ? `https://apply.lh.or.kr/upload${file.cmnAhflPth}${file.cmnPhyAhflNm}` : undefined;
+  if (url) fileUrlCache.set(sn, url);
+  return url;
+}
+
+const floorPlanCache = new Map();
+
+/** 주택형 평면도 이미지 목록. planKey는 단지 정보의 types[].planKey. */
+export async function fetchFloorPlans(planKey) {
+  if (floorPlanCache.has(planKey)) return floorPlanCache.get(planKey);
+  const [ltstAdmNo, ltrUntNo, sbdLgoNo, untPytpAdmNo, dngHsAdmNo] = String(planKey).split('|');
+  const response = await lhPost('gisRthoAhflPopup.do', { ltstAdmNo, ltrUntNo, sbdLgoNo, untPytpAdmNo, dngHsAdmNo: dngHsAdmNo || '' });
+  const body = await response.json();
+  const list = Array.isArray(body) ? body : Object.values(body ?? {}).find(Array.isArray) ?? [];
+  const plans = [];
+  for (const item of list) {
+    const url = await lhFileUrl(String(item.CMN_AHFL_SN));
+    if (url) plans.push({ url, label: item.IMG_AHFL_DESC || item.LS_SPL_INF_UPL_FL_DS_CD_NM || item.LCC_NT_FL_NM || '평면도' });
+  }
+  floorPlanCache.set(planKey, plans);
+  return plans;
 }
 
 function getAreaSearchKeyword(area = '') {
