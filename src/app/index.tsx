@@ -227,6 +227,7 @@ export default function HomeScreen() {
   const [data, setData] = useState<AppData>(defaultAppData);
   const [selectedId, setSelectedId] = useState<string | undefined>();
   const handledPushRef = useRef<string | undefined>(undefined);
+  const kakaoAttemptRef = useRef(0);
   const [isReady, setIsReady] = useState(false);
   const [isAddOpen, setIsAddOpen] = useState(false);
   const [editingApplicationId, setEditingApplicationId] = useState<string | undefined>();
@@ -556,16 +557,33 @@ export default function HomeScreen() {
       showDialog('카카오 키가 필요해요', '.env에 EXPO_PUBLIC_KAKAO_NATIVE_APP_KEY를 입력해주세요.', { tone: 'info' });
       return;
     }
+    const attempt = ++kakaoAttemptRef.current;
     setIsKakaoLoading(true);
     try {
       const profile = await loginWithKakao();
+      // 다시 시도해서 새 로그인이 시작됐으면 늦게 끝난 예전 시도는 무시한다.
+      if (attempt !== kakaoAttemptRef.current) return;
       await completeLogin({ provider: 'kakao', id: profile.id, nickname: profile.nickname, loggedInAt: new Date().toISOString() });
     } catch (error) {
+      if (attempt !== kakaoAttemptRef.current) return;
       showDialog('카카오 로그인 실패', error instanceof Error ? error.message : '로그인 중 오류가 발생했어요.', { tone: 'error' });
     } finally {
-      setIsKakaoLoading(false);
+      if (attempt === kakaoAttemptRef.current) setIsKakaoLoading(false);
     }
   };
+
+  // 안드로이드에서 카카오 로그인 창을 닫고 돌아오면 SDK가 끝나지 않고 멈춰 있을 수 있다.
+  // 앱으로 돌아온 뒤 8초가 지나도 진행 중이면 버튼을 다시 누를 수 있게 풀어 준다.
+  useEffect(() => {
+    if (!isKakaoLoading) return;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const subscription = AppState.addEventListener('change', (state) => {
+      if (state !== 'active') return;
+      // 진행 중인 로그인은 그대로 두고(늦게라도 성공하면 반영) 버튼만 다시 누를 수 있게 한다.
+      timer = setTimeout(() => setIsKakaoLoading(false), 8000);
+    });
+    return () => { subscription.remove(); if (timer) clearTimeout(timer); };
+  }, [isKakaoLoading]);
 
   const deleteAccount = () => {
     showDialog('계정을 삭제할까요?', '서버에 저장된 신청 내역·체크리스트·알림 설정과 이 기기의 데이터가 모두 삭제되고, 로그인 연결도 해제돼요. 삭제한 정보는 되돌릴 수 없어요.', {
