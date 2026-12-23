@@ -119,7 +119,7 @@ export function NoticeAlertsSection() {
       {statusMessage && <Text style={styles.status}>{statusMessage}</Text>}
 
       <View style={styles.listHeader}>
-        <Text style={styles.groupLabel}>{settings.regions.length || settings.supplyTypes.length ? `조건에 맞는 공고 ${matched.length}건` : `진행 중인 전국 공고 ${matched.length}건`}</Text>
+        <Text style={styles.groupLabel}>{settings.regions.length || settings.supplyTypes.length ? `조건에 맞는 공고 ${matched.length}건` : hideClosed ? `진행 중인 전국 공고 ${matched.length}건` : `최근 30일 마감 포함 전국 공고 ${matched.length}건`}</Text>
         <Pressable onPress={loadNotices} disabled={isLoading}><Text style={styles.refresh}>{isLoading ? '불러오는 중…' : '새로고침'}</Text></Pressable>
       </View>
       <View style={styles.sortRow}>

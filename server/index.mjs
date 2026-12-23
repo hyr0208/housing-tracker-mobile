@@ -6,7 +6,7 @@ import { BRTC_CODES, cachedWaitingRows, fetchAllWaitingRows, findMatchingRows, h
 import { fetchFloorPlans, fetchVacancyStatus, lhFileUrl, searchLhComplexList } from './lh-vacancy-api.mjs';
 import { createSessionToken, exchangeAuthorizationCode, revokeAppleToken, verifyAppleIdentityToken, verifySessionToken } from './apple-auth.mjs';
 import { verifyReviewAccount } from './review-auth.mjs';
-import { fetchNotices, matchesNoticeAlert, regionKeysOf, searchNotices, useNoticeArchiveFile } from './notice-api.mjs';
+import { fetchNotices, matchesNoticeAlert, recentClosedNotices, regionKeysOf, searchNotices, useNoticeArchiveFile } from './notice-api.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const stateDir = path.join(__dirname, 'data');
@@ -414,7 +414,9 @@ const server = http.createServer(async (request, response) => {
     }
 
     if (request.method === 'GET' && url.pathname === '/api/notices') {
-      sendJson(response, 200, { notices: await fetchNotices() });
+      const notices = await fetchNotices();
+      // 접수 중인 공고 뒤에 최근 30일 안에 마감된 공고를 붙인다(앱에서 '마감 숨기기'로 가린다).
+      sendJson(response, 200, { notices: [...notices, ...recentClosedNotices(new Set(notices.map((notice) => notice.id)))] });
       return;
     }
 

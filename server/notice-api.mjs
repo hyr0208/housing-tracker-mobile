@@ -110,6 +110,18 @@ function rememberNotices(notices) {
   if (archivePath) fs.promises.writeFile(archivePath, JSON.stringify([...archive.values()])).catch(() => undefined);
 }
 
+/**
+ * 최근 접수가 끝난 공고(기본 30일 이내). 모집공고 API에는 접수 중인 공고만 오므로, 보관해 둔 공고에서 꺼낸다.
+ * 앱의 '마감 숨기기'를 끄면 발표를 기다리는 공고를 다시 찾아볼 수 있다.
+ */
+export function recentClosedNotices(activeIds = new Set(), days = 30) {
+  const today = new Date(Date.now() + 9 * 60 * 60 * 1000).toISOString().slice(0, 10);
+  const since = new Date(Date.now() + 9 * 60 * 60 * 1000 - days * 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
+  return [...archive.values()]
+    .filter((notice) => !activeIds.has(notice.id) && notice.applyEnd && notice.applyEnd < today && notice.applyEnd >= since)
+    .sort((a, b) => b.applyEnd.localeCompare(a.applyEnd));
+}
+
 /** 신청 등록 검색용. 지역(regionKey)의 공고 중 단지명·공고명·시군구에 검색어가 들어간 것을 단지별로 돌려준다. */
 export function searchNotices(keyword, regionKey) {
   const normalizedKeyword = normalizeName(keyword);
