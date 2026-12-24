@@ -24,6 +24,8 @@ const publicPages = {
   '/privacy': ['privacy.html', 'text/html; charset=utf-8'],
   '/account-deletion': ['account-deletion.html', 'text/html; charset=utf-8'],
   '/style.css': ['style.css', 'text/css; charset=utf-8'],
+  // 애드몹이 광고 판매자를 확인하는 파일. 스토어에 등록한 개발자 웹사이트(myturn) 루트에 있어야 한다.
+  '/app-ads.txt': ['app-ads.txt', 'text/plain; charset=utf-8'],
 };
 const port = Number(process.env.PORT || 8787);
 const syncIntervalMs = Number(process.env.SYNC_INTERVAL_MINUTES || 60) * 60 * 1000;
