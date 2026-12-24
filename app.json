@@ -2,7 +2,7 @@
   "expo": {
     "name": "내 차례",
     "slug": "housing-tracker",
-    "version": "1.0.2",
+    "version": "1.0.3",
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
     "scheme": "housingtracker",
@@ -98,6 +98,24 @@
               "resizeMode": "none"
             }
           ]
+        }
+      ],
+      [
+        "react-native-google-mobile-ads",
+        {
+          "androidAppId": "ca-app-pub-7671297181924418~4994934973",
+          "iosAppId": "ca-app-pub-7671297181924418~8880182970",
+          "delayAppMeasurementInit": true,
+          "userTrackingUsageDescription": "맞춤 광고를 보여드리고 앱을 무료로 운영하는 데 사용해요. 허용하지 않아도 앱은 그대로 쓸 수 있어요.",
+          "skAdNetworkItems": [
+            "cstr6suwn9.skadnetwork"
+          ]
+        }
+      ],
+      [
+        "expo-tracking-transparency",
+        {
+          "userTrackingPermission": "맞춤 광고를 보여드리고 앱을 무료로 운영하는 데 사용해요. 허용하지 않아도 앱은 그대로 쓸 수 있어요."
         }
       ]
     ],

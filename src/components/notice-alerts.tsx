@@ -1,12 +1,15 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { Fragment, useCallback, useEffect, useMemo, useState } from 'react';
 import { ActivityIndicator, Linking, Pressable, StyleSheet, Text, View } from 'react-native';
 import { CollapsibleFilters } from '@/components/collapsible-filters';
+import { NoticeAd } from '@/components/notice-ad';
 import { loadAppData, saveAppData, subscribeToAppData, type NoticeAlertSettings, type ScheduleEvent } from '@/data/storage';
 import { applyPhaseOf, fetchNotices, matchesNoticeSettings, NOTICE_REGIONS, NOTICE_SORTS, NOTICE_SUPPLY_TYPES, saveNoticeAlert, sortNotices, type HousingNotice, type NoticeSort } from '@/services/notices';
 import { toDateKey } from '@/services/schedule';
 
 const defaultSettings: NoticeAlertSettings = { enabled: false, regions: [], supplyTypes: [] };
 const VISIBLE_COUNT = 8;
+// 광고는 세 번째 공고 다음에 하나만 넣는다.
+const AD_AFTER_INDEX = 3;
 
 function formatShortDay(value: string) {
   return value ? value.slice(5).replace('-', '.') : '';
@@ -129,7 +132,7 @@ export function NoticeAlertsSection() {
       {isLoading && notices.length === 0 ? <ActivityIndicator color="#327e67" style={styles.loading} />
         : errorMessage ? <Text style={styles.empty}>{errorMessage}</Text>
         : matched.length === 0 ? <Text style={styles.empty}>지금은 조건에 맞는 공고가 없어요. 새로 올라오면 알려드릴게요.</Text>
-        : visible.map((notice) => <Pressable key={notice.id} style={({ pressed }) => [styles.notice, pressed && styles.noticePressed]} onPress={() => void Linking.openURL(notice.url)}>
+        : visible.map((notice, index) => <Fragment key={notice.id}>{index === AD_AFTER_INDEX && <NoticeAd />}<Pressable style={({ pressed }) => [styles.notice, pressed && styles.noticePressed]} onPress={() => void Linking.openURL(notice.url)}>
           <View style={styles.noticeTags}>
             <Text style={styles.noticeTag}>{notice.supplyType}</Text>
             <Text style={styles.noticeRegion}>{[notice.region, notice.districts[0]].filter(Boolean).join(' ')}{notice.districts.length > 1 ? ` 외 ${notice.districts.length - 1}곳` : ''}</Text>
@@ -143,7 +146,7 @@ export function NoticeAlertsSection() {
           {notice.applyBegin && <Pressable style={[styles.scheduleButton, events.some((event) => event.noticeId === notice.id) && styles.scheduleButtonOn]} onPress={() => void toggleApplyEvent(notice)} hitSlop={6}>
             <Text style={[styles.scheduleText, events.some((event) => event.noticeId === notice.id) && styles.scheduleTextOn]}>{events.some((event) => event.noticeId === notice.id) ? '✓ 접수일 알림 설정됨' : '＋ 접수일 알림 받기'}</Text>
           </Pressable>}
-        </Pressable>)}
+        </Pressable></Fragment>)}
       {!showAll && matched.length > VISIBLE_COUNT && <Pressable style={styles.more} onPress={() => setShowAll(true)}><Text style={styles.moreText}>{matched.length - VISIBLE_COUNT}건 더 보기</Text></Pressable>}
       <Text style={styles.source}>마이홈포털 공공임대 모집공고 기준이에요. 자세한 자격과 일정은 공고문에서 꼭 확인해 주세요.</Text>
     </View>
