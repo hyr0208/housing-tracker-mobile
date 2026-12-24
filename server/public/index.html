@@ -47,8 +47,8 @@
     <h1>내 차례</h1>
     <p class="lead">임대주택 예비순번, 언제쯤 내 차례가 올까요?<br>순번을 기록하면 예상 시기를 알려드리고,<br>대기인원이 바뀌면 바로 알려드려요.</p>
     <div class="stores">
-      <a class="store" href="https://apps.apple.com/kr/app/id6824419011">App Store에서 받기</a>
-      <a class="store" href="https://play.google.com/store/apps/details?id=kr.co.uulab.housingtracker">Google Play에서 받기</a>
+      <a class="store" id="store-ios" href="https://apps.apple.com/kr/app/id6824419011">App Store에서 받기</a>
+      <a class="store" id="store-android" href="https://play.google.com/store/apps/details?id=kr.co.uulab.housingtracker">Google Play에서 받기</a>
     </div>
     <p class="free">무료 · 광고 없음 · 로그인 없이도 쓸 수 있어요</p>
   </section>
@@ -80,5 +80,16 @@
     <a href="/privacy">개인정보 처리방침</a>·<a href="/account-deletion">계정 삭제 안내</a>
   </footer>
 </main>
+<script>
+// ?from=cafe 처럼 들어오면 스토어 링크에 출처를 붙여, 스토어 통계에서 어디서 설치했는지 나눠 볼 수 있게 한다.
+(function () {
+  var from = new URLSearchParams(location.search).get('from');
+  if (!from || !/^[a-z0-9_-]{1,30}$/i.test(from)) return;
+  var android = document.getElementById('store-android');
+  var ios = document.getElementById('store-ios');
+  if (android) android.href += '&referrer=' + encodeURIComponent('utm_source=' + from + '&utm_medium=landing');
+  if (ios) ios.href += '?ct=' + encodeURIComponent(from);
+})();
+</script>
 </body>
 </html>

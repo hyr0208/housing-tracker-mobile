@@ -47,6 +47,7 @@ import { syncPublicWait } from '@/services/public-sync';
 import { estimateWait, formatWaitEstimate, shortWaitEstimate } from '@/services/wait-estimate';
 import { LhComplexPicker } from '@/components/lh-complex-picker';
 import { checkStoreUpdate } from '@/services/app-update';
+import { markReviewAsked, openStoreReview, shareApp, shouldAskReview } from '@/services/growth';
 import { syncWidgets } from '@/widgets/sync-widgets';
 import { buildWidgetSnapshot } from '@/widgets/widget-snapshot';
 import { resolveComplex, searchComplexes, type ComplexSearchResult } from '@/services/complex-search';
@@ -979,6 +980,19 @@ export default function HomeScreen() {
     updateData({ ...data, applications: applications.map((item) => item.id === selected.id ? updated : item), notifications: [notification, ...data.notifications] });
     setDraftRank('');
     setIsRankOpen(false);
+    // 순번이 올라간 기분 좋은 순간에 한 번만 별점을 부탁한다.
+    if (moved > 0) {
+      void shouldAskReview().then((shouldAsk) => {
+        if (!shouldAsk) return;
+        void markReviewAsked();
+        openAfterSheetCloses(() => showDialog('순번이 올라갔어요!', `${moved}계단 가까워졌어요. 내 차례가 도움이 되고 있다면 별점을 남겨 주세요. 다른 분들이 앱을 찾는 데 큰 힘이 돼요.`, {
+          tone: 'success',
+          confirmLabel: '별점 남기기',
+          cancelLabel: '다음에',
+          onConfirm: () => { void openStoreReview(); },
+        }));
+      });
+    }
   };
 
   if (!isReady) return <View style={styles.screen} />;
@@ -1074,6 +1088,11 @@ export default function HomeScreen() {
             </View>
             <Pressable style={styles.guestButton} onPress={() => isLoggedIn ? setIsAddOpen(true) : setIsProfileOpen(true)}><Text style={styles.guestButtonText}>{isLoggedIn ? '신청 내역 추가하기  →' : '로그인하기  →'}</Text></Pressable>
           </View>}
+          <View style={styles.growthLinks}>
+            <Pressable onPress={() => void shareApp()} hitSlop={8}><Text style={styles.growthLinkText}>친구에게 내 차례 알려주기</Text></Pressable>
+            <Text style={styles.growthDivider}>·</Text>
+            <Pressable onPress={() => void openStoreReview()} hitSlop={8}><Text style={styles.growthLinkText}>별점 남기기</Text></Pressable>
+          </View>
         </ScrollView>
 
       {selected && <SheetModal visible={statusSheet !== null} backdropColor="#203b3066" onRequestClose={() => setStatusSheet(null)}>
@@ -1397,6 +1416,9 @@ const styles = StyleSheet.create({
   taskDue: { alignSelf: 'flex-start', marginTop: 7, paddingHorizontal: 7, paddingVertical: 2, borderRadius: 6, backgroundColor: '#eef7f2', color: '#3f8a72', fontSize: 11, fontWeight: '800', overflow: 'hidden' },
   taskDueOverdue: { backgroundColor: '#fbebe6', color: '#d47d6c' },
   urgentDot: { width: 6, height: 6, borderRadius: 4, backgroundColor: '#ee9a75' },
+  growthLinks: { flexDirection: 'row', justifyContent: 'center', alignItems: 'center', gap: 8, marginHorizontal: 16, marginTop: 24 },
+  growthLinkText: { color: '#6b8c7d', fontSize: 13, fontWeight: '700' },
+  growthDivider: { color: '#b5c2bb', fontSize: 13 },
   tipBanner: { marginHorizontal: 16, marginTop: 18, backgroundColor: '#f0f7ee', borderRadius: 15, padding: 14, flexDirection: 'row', alignItems: 'center', gap: 10 },
   tipCircle: { width: 29, height: 29, borderRadius: 10, backgroundColor: '#dcecdf', alignItems: 'center', justifyContent: 'center' },
   tipSpark: { color: '#5a9d6d', fontSize: 17 },
