@@ -156,9 +156,15 @@ async function syncApplication(application) {
   const incoming = Object.fromEntries(Object.entries(application).filter(([, value]) => value !== undefined));
   const current = state.applications[application.id] ?? incoming;
   // 같은 지역의 신청들이 한 번 받은 목록을 함께 쓴다. 자동 확인 주기마다 한 번씩만 새로 받는다.
-  const rows = await fetchAllWaitingRows(incoming.brtcCode, { maxAgeMs: syncIntervalMs - 5 * 60 * 1000 });
-  const allMatches = findMatchingRows(rows, { ...incoming, housingType: undefined });
-  const matches = findMatchingRows(rows, incoming);
+  const regionRows = await fetchAllWaitingRows(incoming.brtcCode, { maxAgeMs: syncIntervalMs - 5 * 60 * 1000 });
+  // 대기현황 목록에서 지켜보기로 등록한 단지는 단지 번호를 알고 있어서, 이름이 비슷한 다른 단지가 섞이지 않게 번호로 먼저 좁힌다.
+  const sameComplexRows = incoming.hsmpSn ? regionRows.filter((row) => String(row.hsmpSn) === String(incoming.hsmpSn)) : [];
+  // 지켜보기는 주택형을 고르지 않으므로 단지 전체(모든 주택형) 대기인원을 합쳐서 본다.
+  const isWatch = incoming.watch === true || current.watch === true;
+  const rows = sameComplexRows.length > 0 ? sameComplexRows : regionRows;
+  // 단지 번호로 찾았으면 '단지+면적'처럼 이름 표기가 다른 줄도 같은 단지라서 그대로 쓴다. 대기현황 목록의 합계와 맞춘다.
+  const allMatches = isWatch && sameComplexRows.length > 0 ? sameComplexRows : findMatchingRows(rows, { ...incoming, housingType: undefined });
+  const matches = isWatch && sameComplexRows.length > 0 ? sameComplexRows : findMatchingRows(rows, incoming);
 
   if (matches.length === 0) {
     state.applications[application.id] = { ...current, ...incoming, status: 'no_match', checkedAt: new Date().toISOString() };
@@ -176,8 +182,8 @@ async function syncApplication(application) {
   const row = matches[0];
   const housingTypeLabel = incoming.housingType || housingTypeOf(row);
   const housingTypeText = housingTypeLabel ? `${housingTypeLabel}${String(housingTypeLabel).endsWith('형') ? '' : '형'}` : '공개 대기인원';
-  const nextWaitCount = Number(row.waitCo ?? 0);
-  const publicMoveOutCount = Number(row.trmnatCo ?? 0);
+  const nextWaitCount = isWatch ? allMatches.reduce((sum, item) => sum + Number(item.waitCo ?? 0), 0) : Number(row.waitCo ?? 0);
+  const publicMoveOutCount = isWatch ? allMatches.reduce((sum, item) => sum + Number(item.trmnatCo ?? 0), 0) : Number(row.trmnatCo ?? 0);
   const publicWaitBreakdown = allMatches.reduce((groups, item) => {
     const label = housingTypeOf(item);
     const existing = groups.find((group) => group.label === label);
@@ -214,7 +220,13 @@ async function syncApplication(application) {
   state.applications[application.id] = next;
   await writeState(state);
 
-  if (changed) {
+  if (changed && isWatch) {
+    const decrease = previousWaitCount - nextWaitCount;
+    const body = decrease > 0
+      ? `대기인원이 ${previousWaitCount}명 → ${nextWaitCount}명으로 ${decrease}명 줄었어요.`
+      : `대기인원이 ${previousWaitCount}명 → ${nextWaitCount}명으로 바뀌었어요.`;
+    await sendExpoPush(incoming.pushToken ?? current.pushToken, `${row.hsmpNm} 대기현황 변동 (지켜보는 단지)`, body);
+  } else if (changed) {
     const decrease = previousWaitCount - nextWaitCount;
     const body = decrease > 0
       ? `${housingTypeText} 대기인원이 ${previousWaitCount}명 → ${nextWaitCount}명으로 줄었어요. 내 순번도 최대 ${decrease}칸 앞당겨졌을 수 있어요.`
@@ -641,6 +653,20 @@ const server = http.createServer(async (request, response) => {
       state.applications[application.id] = { ...state.applications[application.id], ...application };
       await writeState(state);
       sendJson(response, 200, { ok: true, id: application.id });
+      return;
+    }
+
+    // 지켜보기를 그만두면 서버 확인 목록에서도 뺀다. 신청 내역 ID는 지우지 못하게 지켜보기 ID만 받는다.
+    if (request.method === 'POST' && url.pathname === '/api/applications/unregister') {
+      const { id } = await readBody(request);
+      if (typeof id !== 'string' || !id.startsWith('watch-')) {
+        sendJson(response, 400, { error: '지켜보기 ID가 필요합니다.' });
+        return;
+      }
+      const state = await readState();
+      delete state.applications[id];
+      await writeState(state);
+      sendJson(response, 200, { ok: true });
       return;
     }
 

@@ -120,8 +120,23 @@ export type NoticeAlertSettings = {
   supplyTypes: string[];
 };
 
+/** 신청하지 않았지만 대기인원·공가 변동 알림을 받으려고 지켜보는 단지. 공고 탭 대기현황에서 등록한다. */
+export type WatchedComplex = {
+  /** 대기현황 목록의 단지 ID(마이홈 단지 번호) */
+  id: string;
+  complexName: string;
+  region: string;
+  brtcCode: string;
+  supplyType: string;
+  district: string;
+  totalWait: number;
+  previousWait?: number;
+  checkedAt?: string;
+};
+
 export type AppData = {
   applications: HousingApplication[];
+  watchedComplexes?: WatchedComplex[];
   tasks: ChecklistTask[];
   notifications: AppNotification[];
   pushToken?: string;
@@ -164,6 +179,7 @@ export function mergeAccountData(remote: AppData, local: AppData): AppData {
     tasks: mergeById(remote.tasks, local.tasks),
     notifications: mergeById(remote.notifications, local.notifications),
     events: mergeById(remote.events, local.events),
+    watchedComplexes: mergeById(remote.watchedComplexes ?? [], local.watchedComplexes ?? []),
     deletedApplicationIds,
     noticeAlert: remote.noticeAlert ?? local.noticeAlert,
     pushToken: local.pushToken ?? remote.pushToken,
@@ -219,6 +235,7 @@ export async function loadAppData(): Promise<AppData> {
       profile: parsed.profile,
       noticeAlert: parsed.noticeAlert,
       events: parsed.events ?? [],
+      watchedComplexes: parsed.watchedComplexes ?? [],
     };
   } catch {
     return defaultAppData;
