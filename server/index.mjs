@@ -4,7 +4,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { BRTC_CODES, cachedWaitingRows, fetchAllWaitingRows, findMatchingRows, housingTypeOf, normalizeName, searchComplexRows, useWaitingRowsCacheFile, warmAllWaitingRows } from './myhome-api.mjs';
 import { fetchFloorPlans, fetchVacancyStatus, lhFileUrl, searchLhComplexList } from './lh-vacancy-api.mjs';
-import { createSessionToken, exchangeAuthorizationCode, revokeAppleToken, verifyAppleIdentityToken, verifySessionToken } from './apple-auth.mjs';
+import { appleTransferStatus, createSessionToken, exchangeAuthorizationCode, resolveAppleUserId, revokeAppleToken, runAppleTransferTasks, verifyAppleIdentityToken, verifySessionToken } from './apple-auth.mjs';
 import { verifyReviewAccount } from './review-auth.mjs';
 import { fetchNotices, matchesNoticeAlert, recentClosedNotices, regionKeysOf, searchNotices, useNoticeArchiveFile } from './notice-api.mjs';
 
@@ -93,6 +93,21 @@ async function readAppleTokens() {
 async function writeAppleTokens(tokens) {
   await fs.mkdir(stateDir, { recursive: true });
   await fs.writeFile(appleTokensPath, JSON.stringify(tokens, null, 2), { mode: 0o600 });
+}
+
+// Apple로 로그인한 적이 있는 계정 ID 목록. 앱을 다른 팀으로 이전할 때 사용자 ID를 옮기는 데 쓴다.
+async function appleUserIds() {
+  const [accounts, appleTokens] = await Promise.all([readAccounts(), readAppleTokens()]);
+  return [...new Set([...Object.keys(accounts), ...Object.keys(appleTokens)].filter((userId) => userId.startsWith('apple:')))];
+}
+
+async function runAppleTransfer() {
+  try {
+    const result = await runAppleTransferTasks(stateDir, await appleUserIds());
+    if (result.prepared || result.migrated || result.errors.length) console.log('Apple 사용자 이전 작업:', JSON.stringify(result));
+  } catch (error) {
+    console.warn('Apple 사용자 이전 작업 실패:', error instanceof Error ? error.message : error);
+  }
 }
 
 // Apple 로그인 사용자는 서버 로그인 토큰('hts.'), 카카오 사용자는 카카오 access token으로 확인한다.
@@ -379,6 +394,12 @@ const server = http.createServer(async (request, response) => {
       return;
     }
 
+    // Apple 로그인 사용자 이전 진행 상황(개수만)
+    if (request.method === 'GET' && url.pathname === '/api/apple-transfer/status') {
+      sendJson(response, 200, await appleTransferStatus(stateDir, await appleUserIds()));
+      return;
+    }
+
     if (request.method === 'GET' && url.pathname === '/health') {
       sendJson(response, 200, { ok: true, service: 'public-waiting-sync' });
       return;
@@ -393,7 +414,8 @@ const server = http.createServer(async (request, response) => {
         sendJson(response, 401, { error: error instanceof Error ? error.message : 'Apple 로그인 확인에 실패했어요.' });
         return;
       }
-      const userId = `apple:${apple.sub}`;
+      // 앱을 다른 팀으로 옮긴 뒤에는 같은 사람도 새 ID로 들어와서, 옮겨 둔 별칭으로 원래 계정을 찾는다.
+      const userId = await resolveAppleUserId(stateDir, `apple:${apple.sub}`);
       const refreshToken = await exchangeAuthorizationCode(stateDir, authorizationCode).catch(() => null);
       if (refreshToken) {
         const appleTokens = await readAppleTokens();
@@ -695,6 +717,9 @@ if (runOnce) {
   });
   void syncAll().catch(() => undefined);
   setInterval(() => { void syncAll(); }, syncIntervalMs);
+  // 앱 이전 준비(이전용 ID 받기)와 이전 후 사용자 ID 교환. 새로 Apple 로그인한 사용자도 다음 확인 때 함께 준비된다.
+  void runAppleTransfer();
+  setInterval(() => { void runAppleTransfer(); }, syncIntervalMs);
   void warmAllWaitingRows();
   setInterval(() => { void warmAllWaitingRows(); }, 60 * 60 * 1000);
 }
