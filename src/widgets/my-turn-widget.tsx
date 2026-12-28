@@ -14,6 +14,13 @@ const MyTurnWidget = (props: WidgetSnapshot, environment: WidgetEnvironment) => 
   const accent = '#3f8a72';
   const isSmall = environment.widgetFamily === 'systemSmall';
   const rankNumber = props.rank.replace(/번$/, '');
+  // 홈 화면 위젯 오른쪽 숫자 칸. 받아 온 값만 보여주고, 하나도 없으면 예전처럼 집 아이콘을 둔다.
+  const stats = [
+    { label: '공개 대기', value: props.waitValue ?? '' },
+    { label: '공가', value: props.vacancyValue ?? '' },
+    { label: '1년 퇴거', value: props.moveOutValue ?? '' },
+  ].filter((item) => item.value);
+  const smallStats = stats.slice(0, 2);
   // 잠금 화면(직사각형)은 시스템이 한 가지 색으로 칠하므로 글자만 간단히 보여준다.
   if (environment.widgetFamily === 'accessoryRectangular') {
     return (
@@ -50,7 +57,7 @@ const MyTurnWidget = (props: WidgetSnapshot, environment: WidgetEnvironment) => 
         <Image systemName="house.fill" size={12} color={accent} />
         <Text modifiers={[font({ size: 12, weight: 'bold' }), foregroundStyle(accent)]}>내 차례</Text>
         <Spacer />
-        {!isSmall && props.detail ? (
+        {!isSmall && stats.length === 0 && props.detail ? (
           <Text modifiers={[font({ size: 11, weight: 'semibold' }), foregroundStyle(accent), padding({ horizontal: 7, vertical: 3 }), background('#ffffffb3'), cornerRadius(8)]}>{props.detail}</Text>
         ) : null}
       </HStack>
@@ -58,14 +65,35 @@ const MyTurnWidget = (props: WidgetSnapshot, environment: WidgetEnvironment) => 
       <Spacer />
       <HStack alignment="bottom">
         <VStack alignment="leading" spacing={4}>
-          <HStack alignment="lastTextBaseline" spacing={2}>
-            <Text modifiers={[font({ size: 42, weight: 'heavy' }), foregroundStyle(green)]}>{rankNumber}</Text>
-            {rankNumber !== '-' ? <Text modifiers={[font({ size: 15, weight: 'bold' }), foregroundStyle(green)]}>번</Text> : null}
+          <HStack alignment="center" spacing={0}>
+            <HStack alignment="lastTextBaseline" spacing={2}>
+              <Text modifiers={[font({ size: 42, weight: 'heavy' }), foregroundStyle(green)]}>{rankNumber}</Text>
+              {rankNumber !== '-' ? <Text modifiers={[font({ size: 15, weight: 'bold' }), foregroundStyle(green)]}>번</Text> : null}
+            </HStack>
+            {isSmall && smallStats.length > 0 ? <Spacer /> : null}
+            {isSmall && smallStats.length > 0 ? (
+              <VStack alignment="trailing" spacing={3}>
+                {smallStats.map((item) => (
+                  <Text key={item.label} modifiers={[font({ size: 11, weight: 'semibold' }), foregroundStyle(accent), lineLimit(1)]}>{`${item.label === '공개 대기' ? '대기' : item.label} ${item.value}`}</Text>
+                ))}
+              </VStack>
+            ) : null}
           </HStack>
           <Text modifiers={[font({ size: 11, weight: 'bold' }), foregroundStyle(green), lineLimit(1), padding({ horizontal: 8, vertical: 4 }), background('#ffffffd9'), cornerRadius(9)]}>{props.estimate}</Text>
         </VStack>
         {!isSmall ? <Spacer /> : null}
-        {!isSmall ? <Image systemName="house.fill" size={40} color={green} /> : null}
+        {!isSmall && stats.length > 0 ? (
+          <VStack alignment="leading" spacing={6} modifiers={[frame({ width: 138 }), padding({ horizontal: 12, vertical: 10 }), background('#ffffffb3'), cornerRadius(12)]}>
+            {stats.map((item) => (
+              <HStack key={item.label} spacing={10}>
+                <Text modifiers={[font({ size: 11, weight: 'semibold' }), foregroundStyle(accent)]}>{item.label}</Text>
+                <Spacer />
+                <Text modifiers={[font({ size: 15, weight: 'heavy' }), foregroundStyle(green)]}>{item.value}</Text>
+              </HStack>
+            ))}
+          </VStack>
+        ) : null}
+        {!isSmall && stats.length === 0 ? <Image systemName="house.fill" size={40} color={green} /> : null}
       </HStack>
     </VStack>
   );

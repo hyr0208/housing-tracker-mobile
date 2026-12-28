@@ -12,6 +12,10 @@ export type WidgetSnapshot = {
   /** 잠금 화면 셋째 줄 왼쪽·오른쪽(예: '대기 12명', '공가 3호'). 없으면 빈 값. */
   lockWait?: string;
   lockVacancy?: string;
+  /** 홈 화면 위젯 오른쪽 숫자 칸 값(예: '7명', '3호', '12세대'). 없으면 빈 값. */
+  waitValue?: string;
+  vacancyValue?: string;
+  moveOutValue?: string;
 };
 
 export const EMPTY_WIDGET_SNAPSHOT: WidgetSnapshot = {
@@ -22,7 +26,14 @@ export const EMPTY_WIDGET_SNAPSHOT: WidgetSnapshot = {
   shortEstimate: '',
   lockWait: '',
   lockVacancy: '',
+  waitValue: '',
+  vacancyValue: '',
+  moveOutValue: '',
 };
+
+function vacancyTotal(application: HousingApplication) {
+  return (application.vacancyBreakdown ?? []).reduce((total, item) => total + item.count, 0);
+}
 
 // 홈 카드의 '가장 가까운 내 차례'와 같은 값(첫 신청)을 위젯에 보여준다.
 export function buildWidgetSnapshot(application: HousingApplication | undefined): WidgetSnapshot {
@@ -37,6 +48,9 @@ export function buildWidgetSnapshot(application: HousingApplication | undefined)
     detail: typeof application.publicWaitCount === 'number' ? `공개 대기 ${application.publicWaitCount}명` : '',
     shortEstimate: short ?? '',
     lockWait: typeof application.publicWaitCount === 'number' ? `대기 ${application.publicWaitCount}명` : '',
-    lockVacancy: application.vacancyBreakdown?.length ? `공가 ${application.vacancyBreakdown.reduce((total, item) => total + item.count, 0)}호` : '',
+    lockVacancy: application.vacancyBreakdown?.length ? `공가 ${vacancyTotal(application)}호` : '',
+    waitValue: typeof application.publicWaitCount === 'number' ? `${application.publicWaitCount}명` : '',
+    vacancyValue: application.vacancyBreakdown?.length ? `${vacancyTotal(application)}호` : '',
+    moveOutValue: typeof application.publicMoveOutCount === 'number' ? `${application.publicMoveOutCount}세대` : '',
   };
 }
