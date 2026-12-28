@@ -17,14 +17,23 @@ const MyTurnWidget = (props: WidgetSnapshot, environment: WidgetEnvironment) => 
   // 잠금 화면(직사각형)은 시스템이 한 가지 색으로 칠하므로 글자만 간단히 보여준다.
   if (environment.widgetFamily === 'accessoryRectangular') {
     return (
-      <VStack alignment="leading" spacing={1} modifiers={[containerBackground('#00000000', 'widget')]}>
+      <VStack alignment="leading" spacing={1} modifiers={[frame({ maxWidth: 10000, maxHeight: 10000, alignment: 'leading' }), containerBackground('#00000000', 'widget')]}>
         <Text modifiers={[font({ size: 12, weight: 'semibold' }), lineLimit(1)]}>{props.complexName}</Text>
         <HStack spacing={4}>
           <Text modifiers={[font({ size: 20, weight: 'heavy' })]}>{props.rank}</Text>
-          {props.shortEstimate ? <Text modifiers={[font({ size: 12, weight: 'semibold' }), lineLimit(1)]}>{`· ${props.shortEstimate}`}</Text> : null}
+          <Spacer />
+          {props.shortEstimate ? <Text modifiers={[font({ size: 12, weight: 'semibold' }), lineLimit(1)]}>{props.shortEstimate}</Text> : null}
         </HStack>
-        {/* 셋째 줄: 공개 대기인원·공가 호수. 아직 받아 온 값이 없으면 예상 시기 안내를 그대로 보여준다. */}
-        <Text modifiers={[font({ size: 11, weight: 'medium' }), lineLimit(1)]}>{props.lockDetail || props.estimate}</Text>
+        {/* 셋째 줄: 왼쪽 공개 대기인원, 오른쪽 공가 호수. 아직 받아 온 값이 없으면 예상 시기 안내를 보여준다. */}
+        {props.lockWait || props.lockVacancy ? (
+          <HStack spacing={4}>
+            <Text modifiers={[font({ size: 11, weight: 'medium' }), lineLimit(1)]}>{props.lockWait ?? ''}</Text>
+            <Spacer />
+            <Text modifiers={[font({ size: 11, weight: 'medium' }), lineLimit(1)]}>{props.lockVacancy ?? ''}</Text>
+          </HStack>
+        ) : (
+          <Text modifiers={[font({ size: 11, weight: 'medium' }), lineLimit(1)]}>{props.estimate}</Text>
+        )}
       </VStack>
     );
   }
