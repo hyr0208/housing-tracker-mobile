@@ -358,7 +358,9 @@ export default function HomeScreen() {
   }, [isReady]);
 
   // 홈 화면 위젯에 홈 카드와 같은 값(첫 신청의 순번·예상 시기)을 넘긴다. 값이 바뀔 때만 다시 그린다.
-  const widgetSnapshotKey = JSON.stringify(buildWidgetSnapshot(data.applications[0]));
+  // 수정 화면에서 '위젯에 이 신청 보여주기'를 고른 신청을, 없으면 첫 번째 신청을 위젯에 보여준다.
+  const widgetApplication = data.applications.find((item) => item.id === data.widgetApplicationId) ?? data.applications[0];
+  const widgetSnapshotKey = JSON.stringify(buildWidgetSnapshot(widgetApplication));
   useEffect(() => {
     if (!isReady) return;
     void syncWidgets(JSON.parse(widgetSnapshotKey)).catch(() => undefined);
@@ -1207,6 +1209,18 @@ export default function HomeScreen() {
             <TextInput value={draftRank} onChangeText={(value) => { setDraftRank(value); setRankInputError(false); }} editable={!editingApplicationId} keyboardType="number-pad" placeholder="예: 120" placeholderTextColor="#a9b4ae" style={[styles.input, editingApplicationId && styles.inputDisabled, rankInputError && styles.inputError]} />
             {rankInputError && <Text style={styles.inputErrorText}>예비순번을 입력해야 저장할 수 있어요.</Text>}
             {editingApplicationId && <Text style={styles.inputHint}>순번을 바꾸려면 홈 카드의 ‘순번 업데이트’를 이용해주세요.</Text>}
+            {editingApplicationId && applications.length > 1 && (() => {
+              const isWidgetApplication = widgetApplication?.id === editingApplicationId;
+              return (
+                <Pressable style={styles.widgetToggle} onPress={() => updateData({ ...data, widgetApplicationId: isWidgetApplication ? undefined : editingApplicationId })} accessibilityRole="checkbox" accessibilityState={{ checked: isWidgetApplication }}>
+                  <View style={[styles.checkbox, isWidgetApplication && styles.checkboxDone]}>{isWidgetApplication && <Text style={styles.checkMark}>✓</Text>}</View>
+                  <View style={styles.widgetToggleCopy}>
+                    <Text style={styles.widgetToggleTitle}>위젯에 이 신청 보여주기</Text>
+                    <Text style={styles.widgetToggleHint}>홈 화면·잠금 화면 위젯에 이 단지의 순번과 대기현황이 나와요.</Text>
+                  </View>
+                </Pressable>
+              );
+            })()}
             <Pressable style={styles.saveButton} onPress={saveApplication}><Text style={styles.saveButtonText}>{editingApplicationId ? '변경사항 저장하기  →' : '신청 내역 저장하기  →'}</Text></Pressable>
             {editingApplicationId && <Pressable style={styles.deleteButton} onPress={() => deleteApplication(editingApplicationId)}><Text style={styles.deleteButtonText}>이 신청 내역 삭제하기</Text></Pressable>}
             </ScrollView>
@@ -1416,6 +1430,10 @@ const styles = StyleSheet.create({
   taskDue: { alignSelf: 'flex-start', marginTop: 7, paddingHorizontal: 7, paddingVertical: 2, borderRadius: 6, backgroundColor: '#eef7f2', color: '#3f8a72', fontSize: 11, fontWeight: '800', overflow: 'hidden' },
   taskDueOverdue: { backgroundColor: '#fbebe6', color: '#d47d6c' },
   urgentDot: { width: 6, height: 6, borderRadius: 4, backgroundColor: '#ee9a75' },
+  widgetToggle: { flexDirection: 'row', alignItems: 'center', gap: 12, marginTop: 16, padding: 14, borderRadius: 12, backgroundColor: '#f4f8f5' },
+  widgetToggleCopy: { flex: 1 },
+  widgetToggleTitle: { color: '#243b34', fontSize: 14, fontWeight: '800' },
+  widgetToggleHint: { color: '#8c9c94', fontSize: 12, marginTop: 3, lineHeight: 17 },
   growthLinks: { flexDirection: 'row', justifyContent: 'center', alignItems: 'center', gap: 8, marginHorizontal: 16, marginTop: 24 },
   growthLinkText: { color: '#6b8c7d', fontSize: 13, fontWeight: '700' },
   growthDivider: { color: '#b5c2bb', fontSize: 13 },

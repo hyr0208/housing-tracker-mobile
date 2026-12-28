@@ -137,6 +137,8 @@ export type WatchedComplex = {
 export type AppData = {
   applications: HousingApplication[];
   watchedComplexes?: WatchedComplex[];
+  /** 위젯에 보여줄 신청 ID. 없거나 지운 신청이면 첫 번째 신청을 보여준다. */
+  widgetApplicationId?: string;
   tasks: ChecklistTask[];
   notifications: AppNotification[];
   pushToken?: string;
@@ -236,6 +238,7 @@ export async function loadAppData(): Promise<AppData> {
       noticeAlert: parsed.noticeAlert,
       events: parsed.events ?? [],
       watchedComplexes: parsed.watchedComplexes ?? [],
+      widgetApplicationId: parsed.widgetApplicationId,
     };
   } catch {
     return defaultAppData;
