@@ -19,8 +19,12 @@ const MyTurnWidget = (props: WidgetSnapshot, environment: WidgetEnvironment) => 
     return (
       <VStack alignment="leading" spacing={1} modifiers={[containerBackground('#00000000', 'widget')]}>
         <Text modifiers={[font({ size: 12, weight: 'semibold' }), lineLimit(1)]}>{props.complexName}</Text>
-        <Text modifiers={[font({ size: 20, weight: 'heavy' })]}>{props.rank}</Text>
-        <Text modifiers={[font({ size: 11, weight: 'medium' }), lineLimit(1)]}>{props.estimate}</Text>
+        <HStack spacing={4}>
+          <Text modifiers={[font({ size: 20, weight: 'heavy' })]}>{props.rank}</Text>
+          {props.shortEstimate ? <Text modifiers={[font({ size: 12, weight: 'semibold' }), lineLimit(1)]}>{`· ${props.shortEstimate}`}</Text> : null}
+        </HStack>
+        {/* 셋째 줄: 공개 대기인원·공가 호수. 아직 받아 온 값이 없으면 예상 시기 안내를 그대로 보여준다. */}
+        <Text modifiers={[font({ size: 11, weight: 'medium' }), lineLimit(1)]}>{props.lockDetail || props.estimate}</Text>
       </VStack>
     );
   }
